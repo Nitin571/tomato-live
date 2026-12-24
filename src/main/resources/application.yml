@@ -1,0 +1,72 @@
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  forward-headers-strategy: native       # real client IP and https behind a hosting proxy
+
+spring:
+  application.name: tomato-live
+  threads.virtual.enabled: true          # cheap threads: thousands of open SSE streams are fine
+  lifecycle.timeout-per-shutdown-phase: 10s
+  datasource:                            # DATABASE_URL (postgres://...) overrides these, see TomatoLiveApplication
+    url: ${JDBC_DATABASE_URL:jdbc:postgresql://localhost:5432/tomato}
+    username: ${DB_USER:tomato}
+    password: ${DB_PASSWORD:tomato}
+    hikari:
+      maximum-pool-size: ${DB_POOL:15}
+      connection-timeout: 15000
+      validation-timeout: 2000           # a connection that died while the app was frozen is noticed quickly
+      data-source-properties: { socketTimeout: 20, tcpKeepAlive: true }
+  data.redis:
+    url: ${REDIS_URL:redis://localhost:6379}
+    timeout: 3s
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    default-property-inclusion: always
+  mvc.async.request-timeout: -1
+
+springdoc:
+  swagger-ui.path: /docs
+  api-docs.path: /openapi.json
+
+management:
+  endpoints.web.exposure.include: health
+  endpoint.health.probes.enabled: true
+
+tomato:
+  jwt-secret: ${JWT_SECRET:}             # empty = random per boot (fine locally, set it when deployed)
+  jwt-ttl: 24h
+  eval-hooks-enabled: ${EVAL_HOOKS_ENABLED:false}
+  admin-email: ${ADMIN_EMAIL:}
+  admin-password: ${ADMIN_PASSWORD:}
+  demo:
+    enabled: ${DEMO_ACCOUNTS_ENABLED:false}
+    password: ${DEMO_PASSWORD:tomato-demo} # public on purpose, only for the demo logins
+  serverless:                            # Vercel freezes the app while no request is running, see KeepAwake
+    enabled: ${SERVERLESS:${VERCEL:false}}
+    public-url: ${PUBLIC_URL:${VERCEL_PROJECT_PRODUCTION_URL:}}
+    max-request: ${SERVERLESS_MAX_REQUEST:280s} # Vercel's free plan ends every request at 300 seconds
+  payment:
+    webhook-secret: ${PAYMENT_WEBHOOK_SECRET:whsec_aiopen_r2_test}
+    tolerance: 5m
+    mock-enabled: ${MOCK_PAYMENTS_ENABLED:true}
+  rider:
+    offline-after: 60s
+  dispatch:
+    offer-ttl: 30s
+    workers: ${DISPATCH_WORKERS:8}
+    poll: 200ms
+    retry-delay: 2s
+    reoffer-delay: 5s
+    radius-m: 5000
+    radius-step-m: 2500
+    max-radius-m: 15000
+    batch-bonus-m: 700
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    per-10s: ${RATE_LIMIT_PER_10S:1000}
+    login-per-minute: 20
+    support-per-minute: 30
+  support:
+    anthropic-api-key: ${ANTHROPIC_API_KEY:}
+    model: ${CLAUDE_MODEL:claude-opus-5-6}
+    base-url: ${ANTHROPIC_BASE_URL:}

@@ -1,0 +1,28 @@
+# docker compose up --build        -> everything on http://localhost:8090
+# docker compose up db redis       -> only the databases, run the app from your IDE
+services:
+  app:
+    build: .
+    ports: ["${APP_PORT:-8090}:8080"]
+    environment:
+      DATABASE_URL: postgres://tomato:tomato@db:5432/tomato
+      REDIS_URL: redis://redis:6379
+      EVAL_HOOKS_ENABLED: "true"
+      JWT_SECRET: local-development-secret-not-for-production
+      DEMO_ACCOUNTS_ENABLED: "true"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+  db:
+    image: postgres:17.12-alpine
+    ports: ["127.0.0.1:5432:5432"]
+    environment: { POSTGRES_DB: tomato, POSTGRES_USER: tomato, POSTGRES_PASSWORD: tomato }
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U tomato"], interval: 2s, retries: 30 }
+  redis:
+    image: redis:8.6.8-alpine
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 2s, retries: 30 }
+volumes:
+  db:

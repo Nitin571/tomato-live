@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tomato Live</title>
+  <meta name="description" content="Food delivery with live rider tracking. Order, cook, ride and watch it happen.">
+  <meta name="theme-color" content="#fbf3e7">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=DM+Mono:wght@400;500&family=Instrument+Sans:wght@400..700&display=swap">
+  <link rel="stylesheet" href="/assets/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <a class="brand" href="#/"><img src="/favicon.svg" alt="" width="30" height="30">Tomato Live</a>
+    <nav id="nav" aria-label="Main"></nav>
+  </header>
+  <main id="main" tabindex="-1"></main>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript>This page needs JavaScript. The API docs are at /docs.</noscript>
+  <script src="/assets/leaflet/leaflet.js"></script>
+  <script type="module" src="/assets/app.js"></script>
+</body>
+</html>
