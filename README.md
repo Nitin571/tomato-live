@@ -86,7 +86,7 @@ The free server sleeps when nobody uses it, so the first page can take about 15 
 1. **Customer:** add a dish, place the order, press Pay.
 2. **Restaurant:** choose the same kitchen, accept, then press *Food is ready*.
 3. **Rider:** go online, take the offer, ride to the kitchen, ride to the customer.
-4. **Customer:** open a second tab before the ride to watch the rider move. In one tab, switch back to see the finished order.
+4. **Customer:** choose Customer in the bar while the rider is riding. The ride goes on, and you see the rider move live with a changing arrival time.
 
 **See an order move to the next rider:** on the rider page, put Arjun online, then choose Kabir and put Kabir online too. Both stay online while you switch between them. When Arjun presses *Not this one*, or lets the 30 seconds run out, Kabir gets the offer. If nobody else can take it, Arjun is asked again after a minute.
 

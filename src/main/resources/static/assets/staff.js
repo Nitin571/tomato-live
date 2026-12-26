@@ -50,38 +50,64 @@ let seenAt = Date.now();
 new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 5000)']))).onmessage = () => {
   if (!document.hidden) seenAt = Date.now();
   if (Date.now() - seenAt > 2 * 3600_000) return;
-  for (const [id, s] of Object.entries(shifts())) if (s.online) api('POST', `/api/riders/${id}/location`, s.pos, { token: s.token }).catch(e => console.warn(e.message));
+  for (const id of Object.keys(shifts())) heartbeat(id).catch(e => console.warn(e.message));
 };
+/** Says "still here" for a rider who is not riding in this tab. The rider may be riding in another tab, so the server's position wins. */
+async function heartbeat(id) {
+  const shift = shifts()[id];
+  if (!shift?.online || rides.has(id)) return;
+  const { online, location } = await api('GET', '/api/riders/' + id, undefined, { token: shift.token });
+  if (!shifts()[id]?.online || rides.has(id)) return;
+  if (online && location) saveShift(id, { pos: location });
+  await api('POST', `/api/riders/${id}/location`, shifts()[id].pos, { token: shift.token });
+}
+
+/** Rides under way, by rider. They belong to the tab and not to the rider page, so the customer page can show the rider moving. */
+const rides = new Map();
+const STEPS = 25;                                    // about one second each
+async function ride(id, stops) {
+  const { token, pos } = shifts()[id], [stop] = stops;
+  rides.set(id, { stops });
+  try {
+    for (const p of path(pos, stop.at, metres(pos, stop.at) < 30 ? 1 : STEPS)) {
+      const shift = shifts()[id];
+      if (!shift) return;                            // logged out: the shift is over
+      saveShift(id, { pos: p });
+      // A lost position does not matter: the next one follows a second later.
+      if (shift.online) await api('POST', `/api/riders/${id}/location`, p, { token }).catch(e => console.warn(e.message));
+      await sleep(1000);
+    }
+    for (const o of stop.orders) await api('POST', `/api/orders/${o.id}/status`, { status: stop.to }, { token });
+    toast(stop.to === 'PICKED_UP' ? 'The rider has picked up the food.' : 'Delivered. Nice work.');
+  } finally {
+    rides.delete(id);
+  }
+}
 
 export function rider(main, _, config) {
   const riders = config.demo_accounts ? Object.entries(DEMO_RIDERS) : [];
   const me = session.get(), base = `/api/riders/${me.id}`;
   saveShift(me.id, { token: me.token, email: me.email });
   let pos = shifts()[me.id].pos ?? (me.email === 'rider2@tomato.demo' ? { lat: 26.9300, lng: 75.8080 } : { lat: 26.9095, lng: 75.7955 });
-  let online = shifts()[me.id].online ?? false, alive = true, riding = false, drawn = '', ahead = [], pins = 0;
+  let online = shifts()[me.id].online ?? false, alive = true, drawn = '', ahead = [], pins = 0;
   main.innerHTML = `<div class="page-head"><div><h1>Your shift</h1><p class="soft">Go online to receive offers. You have 30 seconds to take each one, and can carry two orders.</p></div>
       <div class="row">${riders.length ? `<div class="chips" role="group" aria-label="Which rider">${riders.map(([name, email]) => `<button data-rider="${email}" aria-pressed="${email === me.email}">${name}<i></i></button>`).join('')}</div>` : ''}<label class="switch"><input type="checkbox" role="switch" ${online ? 'checked' : ''}><span id="state"></span></label></div></div>
     <div class="ride"><div class="map" aria-label="Map with your position"></div><div class="side-col" id="work"></div></div>`;
   main.querySelectorAll('[data-rider]').forEach(b => b.onclick = () => busy(b, async () => {
     if (b.dataset.rider === me.email) return;
-    if (riding) throw new Error('Finish this ride first.');
     await login(b.dataset.rider, DEMO_PASSWORD);
     dispatchEvent(new Event('hashchange'));        // draw the page again for this rider
   }));
   const map = new LiveMap($('.map', main), [pos.lat, pos.lng], 14);
-  const ping = async () => {
-    saveShift(me.id, { pos });
-    map.pin('rider', 'rider', pos, 'You');
-    if (ahead.length) map.route([pos, ...ahead]);
-    if (online) await api('POST', base + '/location', pos);
-  };
+  saveShift(me.id, { pos });
+  map.pin('rider', 'rider', pos, 'You');
   const setState = () => { $('#state').textContent = online ? 'Online' : 'Offline'; };
   $('.switch input').onchange = e => {
     online = e.target.checked;
     saveShift(me.id, { online });
     setState();
     chips();
-    ping().catch(x => toast(x.message));
+    heartbeat(me.id).catch(x => toast(x.message));
     refresh().catch(() => {});
   };
   setState();
@@ -93,7 +119,7 @@ export function rider(main, _, config) {
       const waiting = s?.online && id !== me.id ? (await api('GET', `/api/riders/${id}/offers`, undefined, { token: s.token })).offers.length : 0;
       if (!alive) return;
       b.classList.toggle('on-duty', !!s?.online);
-      $('i', b).textContent = waiting ? ` ${waiting} new ${waiting === 1 ? 'offer' : 'offers'}` : s?.online ? ' online' : '';
+      $('i', b).textContent = rides.has(id) ? ' riding' : waiting ? ` ${waiting} new ${waiting === 1 ? 'offer' : 'offers'}` : s?.online ? ' online' : '';
     }
   };
 
@@ -117,25 +143,21 @@ export function rider(main, _, config) {
     visit(jobs, 'drop', 'DELIVERED');
     return stops;
   };
-  const rideTo = async to => {
-    if (riding) throw new Error('Finish this ride first.');
-    if (!online) throw new Error('Go online first, so the customer can see you move.');
-    riding = true;                                   // until the order is updated too, see the button below
-    for (const p of path(pos, to, 12)) { if (!alive) return; pos = p; await ping(); await sleep(1000); }
-  };
-
   const refresh = async () => {
-    if (riding) return;
+    const trip = rides.get(me.id);
+    pos = shifts()[me.id]?.pos ?? pos;
+    map.pin('rider', 'rider', pos, 'You');
+    if (ahead.length) map.route([pos, ...ahead]);
     const [{ offers }, { orders }] = await Promise.all([online ? api('GET', base + '/offers') : { offers: [] }, api('GET', '/api/orders')]);
-    if (!alive || riding) return;
+    if (!alive || rides.get(me.id) !== trip) return;
     const jobs = orders.filter(o => !FINAL.includes(o.status)).reverse();
     for (const o of offers) { const bar = $(`[data-bar="${o.offer_id}"]`); if (bar) countdown(bar, o); }
-    const now = JSON.stringify([online, offers.map(o => o.offer_id), jobs.map(o => [o.id, o.status])]);
+    const now = JSON.stringify([online, offers.map(o => o.offer_id), jobs.map(o => [o.id, o.status]), !!trip]);
     if (now === drawn) return;
     drawn = now;
     const details = await Promise.all(offers.map(o => api('GET', '/api/orders/' + o.order_id).catch(() => null)));
-    if (!alive || riding) return;
-    const stops = plan(jobs.length ? jobs : details.filter(Boolean).slice(0, 1));
+    if (!alive || rides.get(me.id) !== trip) return;
+    const stops = trip ? trip.stops : plan(jobs.length ? jobs : details.filter(Boolean).slice(0, 1));
     for (let i = 0; i < Math.max(pins, stops.length); i++) {
       const s = stops[i];
       map.pin('stop' + i);                             // a stop can change from kitchen to customer, so draw it new
@@ -146,34 +168,33 @@ export function rider(main, _, config) {
     map.route(stops.length ? [pos, ...ahead] : []);
     if (stops.length) map.fit([pos, ...ahead]);
     // What can be done now: collect food that is ready, or deliver food that is on the bike.
-    const next = jobs.length ? stops.map(s => ({ ...s, orders: s.orders.filter(o => o.status === (s.to === 'PICKED_UP' ? 'READY' : 'PICKED_UP')) })).filter(s => s.orders.length) : [];
+    const next = trip ? [] : jobs.length ? stops.map(s => ({ ...s, orders: s.orders.filter(o => o.status === (s.to === 'PICKED_UP' ? 'READY' : 'PICKED_UP')) })).filter(s => s.orders.length) : [];
     $('#work').innerHTML = offers.map((o, i) => `<article class="offer"><h3>New offer: ${esc(details[i]?.restaurant_name ?? short(o.order_id))}</h3>
         <p>${Math.round(o.distance_m)} m to the kitchen</p><div class="bar"><i data-bar="${o.offer_id}"></i></div><span class="mono small" data-left="${o.offer_id}"></span>
         <div class="row"><button class="go" data-act="accept" data-offer="${o.offer_id}">Take it</button><button class="text" data-act="reject" data-offer="${o.offer_id}">Not this one</button></div></article>`).join('')
+      + (trip ? `<article class="job"><h3>${trip.stops[0].to === 'PICKED_UP' ? 'Riding to ' + esc(trip.stops[0].orders[0].restaurant_name) : 'Riding to the customer'}</h3>
+        <p class="soft">The customer sees you move. Choose Customer at the top to watch: the ride goes on.</p></article>` : '')
       + next.map((s, i) => `<article class="job">${next.length > 1 ? `<span class="small soft">${i ? 'After that' : 'Go here first'}</span>` : ''}<h3>${s.to === 'PICKED_UP' ? 'Pick up at ' + esc(s.orders[0].restaurant_name) : 'Deliver to the customer'}</h3>
         ${s.orders.map(o => `<p class="soft"><span class="mono small">${short(o.id)}</span> ${esc(o.restaurant_name)}: ${o.items.map(i => `${i.qty} × ${esc(i.name)}`).join(', ')}</p>`).join('')}
         <button class="${s.to === 'PICKED_UP' ? '' : 'go'}" data-ride="${i}">${s.to === 'PICKED_UP' ? 'Ride to the kitchen and pick up' : 'Ride to the customer and deliver'}${s.orders.length > 1 ? ` ${s.orders.length} orders` : ''}</button></article>`).join('')
       || `<p class="empty">${online ? 'You are online. Offers will appear here.' : 'You are offline. Use the switch above to start.'}</p>`;
     offers.forEach(o => countdown($(`[data-bar="${o.offer_id}"]`), o));
     main.querySelectorAll('[data-offer]').forEach(b => b.onclick = () => busy(b, async () => { try { await api('POST', `${base}/offers/${b.dataset.offer}/${b.dataset.act}`); if (b.dataset.act === 'reject') toast('Passed to the next rider. If nobody else can take it, it comes back to you in about a minute.'); } finally { await refresh(); } }));
-    const rides = [...main.querySelectorAll('[data-ride]')];
-    rides.forEach(b => b.onclick = () => busy(b, async () => {
+    main.querySelectorAll('[data-ride]').forEach(b => b.onclick = () => {
+      if (rides.has(me.id)) return;                    // one bike, one ride at a time
+      if (!online) return toast('Go online first, so the customer can see you move.');
       const s = next[b.dataset.ride];
-      rides.forEach(x => { x.disabled = true; });      // one bike, one ride at a time
-      b.textContent = 'Riding…';
-      ahead = [s.at, ...stops.filter(x => x.at !== s.at).map(x => x.at)];
-      await rideTo(s.at);
-      if (!alive) return;
-      for (const o of s.orders) await move(o.id, s.to);
-      toast(s.to === 'PICKED_UP' ? 'Picked up' : 'Delivered. Nice work.');
-    }).finally(() => { riding = false; drawn = ''; if (alive) refresh().catch(() => {}); }));
+      const again = () => { if (alive) refresh().catch(() => {}); };
+      ride(me.id, [s, ...stops.filter(x => x.at !== s.at)]).catch(e => toast(e.message)).finally(again);
+      again();
+    });
   };
   const countdown = (bar, o) => {
     const left = Math.max(0, (new Date(o.expires_at) - Date.now()) / 1000);
     bar.style.width = Math.min(100, left / 30 * 100) + '%';
     $(`[data-left="${o.offer_id}"]`).textContent = `${Math.ceil(left)} s left`;
   };
-  ping().catch(x => toast(x.message));
+  heartbeat(me.id).catch(x => toast(x.message));
   const stops = [every(3000, chips), every(1000, refresh, 10)];
   return () => { alive = false; stops.forEach(s => s()); map.destroy(); };
 }

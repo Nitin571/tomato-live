@@ -26,6 +26,7 @@ function openOrders(box, orders, title, refresh) {
 
 export function shop(main) {
   main.innerHTML = '<p class="empty">Loading menus…</p>';
+  sessionStorage.removeItem('watching');
   let cart = { restaurant: null, items: {} }, key = crypto.randomUUID(), alive = true, stop = () => {};
 
   Promise.all([api('GET', '/api/restaurants'), api('GET', '/api/orders')]).then(([{ restaurants }, { orders }]) => {
@@ -123,6 +124,7 @@ export function tracking(main, id) {
   api('GET', '/api/orders/' + id).then(o => {
     if (!alive) return;
     order = o;
+    sessionStorage.setItem('watching', id);
     main.innerHTML = `
       <div class="page-head"><div><h1 id="headline" aria-live="polite"></h1><p class="soft">Order <span class="mono">${short(o.id)}</span> from ${esc(o.restaurant_name)}</p></div><div class="row" id="actions"></div></div>
       <section id="open"></section>

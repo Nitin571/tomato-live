@@ -25,7 +25,9 @@ function nav() {
 function roleBar() {
   const now = ROUTES.find(([pattern]) => pattern.test(location.hash))?.[1];
   $('#roles').hidden = !config.demo_accounts || !now;
-  $('#roles').innerHTML = '<span class="soft small">View as</span>' + Object.keys(DEMO).map(r => `<a href="${HOME[r]}" ${r === now ? 'aria-current="page"' : ''}>${DEMO_NAME[r]}</a>`).join('');
+  // Coming back as the customer opens the order you were watching.
+  const watching = now !== 'CUSTOMER' && sessionStorage.getItem('watching');
+  $('#roles').innerHTML = '<span class="soft small">View as</span>' + Object.keys(DEMO).map(r => `<a href="${r === 'CUSTOMER' && watching ? `#/order/${watching}` : HOME[r]}" ${r === now ? 'aria-current="page"' : ''}>${DEMO_NAME[r]}</a>`).join('');
 }
 const isDemo = s => !!s?.email?.endsWith('@tomato.demo');
 const optional = () => config.demo_accounts ? '<p class="soft">An account is optional here. <a href="#/order">Continue without one</a></p>' : '';
