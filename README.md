@@ -72,7 +72,9 @@ The free server sleeps when nobody uses it, so the first page can take about 15 
 
 **Fastest way:** open the [live site](https://tomato-live-beta.vercel.app) and press **Watch a live delivery**. One full order runs through the real API while you watch. If the demo customer has a paid order on its way, that real order is shown there live by itself.
 
-**Play it yourself:** open these in separate tabs. Each tab keeps its own login. The password is always `tomato-demo`.
+**No login needed:** press **Order food**. The bar at the top (Customer, Restaurant, Rider, Operations) switches the role in one click, so one tab is enough for a whole order. Every page still uses a real login behind the scenes, with these sample accounts. The API always needs a token.
+
+**With your own account (optional):** press **Log in**, then **Create an account**. To log in by hand as a sample user, use an email below with the password `tomato-demo`.
 
 | Role | Page | Email |
 |---|---|---|
@@ -84,7 +86,7 @@ The free server sleeps when nobody uses it, so the first page can take about 15 
 1. **Customer:** add a dish, place the order, press Pay.
 2. **Restaurant:** choose the same kitchen, accept, then press *Food is ready*.
 3. **Rider:** go online, take the offer, ride to the kitchen, ride to the customer.
-4. Watch the customer tab while the rider moves.
+4. **Customer:** open a second tab before the ride to watch the rider move. In one tab, switch back to see the finished order.
 
 **See an order move to the next rider:** on the rider page, put Arjun online, then choose Kabir and put Kabir online too. Both stay online while you switch between them. When Arjun presses *Not this one*, or lets the 30 seconds run out, Kabir gets the offer. If nobody else can take it, Arjun is asked again after a minute.
 

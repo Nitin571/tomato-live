@@ -1,4 +1,4 @@
-import { $, api, busy, clock, DEMO, DEMO_PASSWORD, esc, every, FINAL, HOME, LiveMap, login, minutes, money, path, session, short, sleep, toast, track } from './core.js';
+import { $, api, clock, DEMO, DEMO_PASSWORD, esc, every, FINAL, HOME, LiveMap, minutes, money, path, session, short, sleep, toast, track } from './core.js';
 import { dish } from './food.js';
 
 const SEATS = [
@@ -26,8 +26,8 @@ export function landing(main, config) {
         <div class="eta-chip" hidden><span>Arrives in</span><b id="eta"></b></div>
       </div></section>
     ${config.demo_accounts ? `<section class="band" aria-labelledby="seats"><h2 id="seats">Work with Tomato Live</h2>
-      <div class="seats">${SEATS.map(([role, title, text, cta]) => `<div class="seat"><h3>${title}</h3><p class="soft">${text}</p><button class="quiet" data-role="${role}">${cta}</button></div>`).join('')}</div>
-      <p class="soft small note">These open with a sample account. Use a separate tab for each one.</p></section>` : ''}`;
+      <div class="seats">${SEATS.map(([role, title, text, cta]) => `<div class="seat"><h3>${title}</h3><p class="soft">${text}</p><a class="btn quiet" href="${HOME[role]}">${cta}</a></div>`).join('')}</div>
+      <p class="soft small note">No login needed. Switch between them with the bar at the top.</p></section>` : ''}`;
 
   api('GET', '/api/restaurants', undefined, { token: null }).then(({ restaurants }) => {
     if (!life.on || !restaurants.length) return;
@@ -38,10 +38,6 @@ export function landing(main, config) {
 
   const map = new LiveMap($('.stage .map'), [26.9124, 75.7873], 14);
   const life = { on: true, stop: [] };
-  main.querySelectorAll('[data-role]').forEach(b => b.onclick = () => busy(b, async () => {
-    await login(DEMO[b.dataset.role], DEMO_PASSWORD);
-    location.hash = HOME[b.dataset.role];
-  }));
   const live = followRealOrders(map, life, config);
   const play = $('#play');
   if ($('#see')) $('#see').onclick = () => $('#live').scrollIntoView({ behavior: 'smooth' });

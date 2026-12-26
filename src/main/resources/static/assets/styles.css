@@ -30,7 +30,7 @@ button:disabled { background: var(--line); color: var(--soft); cursor: default; 
 .ghost { background: none; color: #fff; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .7); } .ghost:hover { background: rgb(0 0 0 / .14); }
 .go { background: var(--leaf); } .go:hover { background: #165c32; }
 .text { background: none; color: var(--tomato-deep); padding: .25rem .5rem; } .text:hover { background: var(--blush); }
-input { font: 400 1rem var(--font); color: var(--ink); background: #fff; border: 1px solid #cfc6bf; border-radius: 10px; padding: .65rem .8rem; width: 100%; min-height: 44px; }
+input, select { font: 400 1rem var(--font); color: var(--ink); background: #fff; border: 1px solid #cfc6bf; border-radius: 10px; padding: .65rem .8rem; width: 100%; min-height: 44px; }
 label { display: grid; gap: .3rem; font-weight: 600; font-size: .9rem; }
 .row { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
 .food { display: block; width: 100%; height: auto; }
@@ -109,6 +109,7 @@ label { display: grid; gap: .3rem; font-weight: 600; font-size: .9rem; }
 .tag { display: inline-block; padding: .1rem .65rem; border-radius: 99px; font-size: .85rem; font-weight: 600; background: var(--butter); } .tag.DELIVERED { background: var(--mint); color: #155c30; } .tag.CANCELLED { background: var(--field); color: var(--soft); } .tag.late { background: var(--blush); color: var(--tomato-deep); }
 
 .login { max-width: 420px; margin: 2rem auto; display: grid; gap: 1.1rem; } .login form { display: grid; gap: 1rem; }
+.who { font-weight: 600; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translate(-50%, 150%); background: var(--ink); color: #fff; padding: .8rem 1.3rem; border-radius: 12px; z-index: 9999; visibility: hidden; transition: transform .25s, visibility .25s; width: max-content; max-width: min(92vw, 520px); } #toast.on { visibility: visible; transform: translate(-50%, 0); }
 
 .leaflet-container { font: inherit; } .leaflet-container .leaflet-control-attribution { font-size: .7rem; background: rgb(255 255 255 / .85); } .leaflet-container .leaflet-control-attribution a { color: var(--soft); } .leaflet-tile-pane { filter: saturate(.55) brightness(1.04); }
@@ -127,3 +128,8 @@ label { display: grid; gap: .3rem; font-weight: 600; font-size: .9rem; }
 @media (max-width: 400px) { .place { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
 #live { scroll-margin-top: 68px; }
+/* On a phone the name needs the room, so the logo shows without its text once you are logged in. */
+@media (max-width: 560px) { .top:has(.who) .brand { font-size: 0; } .top .brand img { flex: none; } .who { max-width: 9rem; } }
+#roles:not([hidden]) { display: flex; align-items: center; gap: .3rem 1.3rem; padding: 0 var(--edge); background: var(--field); border-bottom: 1px solid var(--line); overflow-x: auto; }
+#roles a { color: var(--ink); text-decoration: none; font-weight: 600; font-size: .95rem; padding: .7rem 0; border-bottom: 3px solid transparent; } #roles a[aria-current] { border-color: var(--tomato); color: var(--tomato-deep); }
+@media (max-width: 560px) { #roles:not([hidden]) { justify-content: space-between; gap: .6rem; } #roles span { display: none; } #roles a { font-size: .88rem; } }

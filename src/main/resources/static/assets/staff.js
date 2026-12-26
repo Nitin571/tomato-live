@@ -10,10 +10,9 @@ export function kitchen(main, _, config) {
     <div class="rail">${[['new', 'New'], ['cook', 'Cooking'], ['wait', 'Ready for pickup']].map(([k, t]) => `<section><header><h2>${t}</h2><span class="mono" id="n-${k}">0</span></header><div id="${k}"></div></section>`).join('')}</div>`;
   let seen = '';
   const mark = email => main.querySelectorAll('[data-kitchen]').forEach(b => b.setAttribute('aria-pressed', b.dataset.kitchen === email));
-  mark(sessionStorage.getItem('kitchen') ?? DEMO_KITCHENS['Pyaaz & Co.']);
+  mark(session.get().email);
   main.querySelectorAll('[data-kitchen]').forEach(b => b.onclick = () => busy(b, async () => {
     await login(b.dataset.kitchen, DEMO_PASSWORD);
-    sessionStorage.setItem('kitchen', b.dataset.kitchen);
     mark(b.dataset.kitchen);
     await load();
   }));

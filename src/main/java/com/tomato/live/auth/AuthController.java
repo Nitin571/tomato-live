@@ -32,8 +32,8 @@ class AuthController {
                     @NotBlank @Size(min = 8, max = 72) String password, @Valid Geo.Point location,
                     @Min(1) @Max(10) Integer capacity) {}
     record Login(@NotBlank String email, @NotBlank String password) {}
-    record Session(UUID id, Role role, String token) {}
-    private record Account(UUID id, String role, String passwordHash) {}
+    record Session(UUID id, Role role, String name, String token) {}
+    private record Account(UUID id, String role, String name, String passwordHash) {}
 
     private final JdbcClient db;
     private final PasswordEncoder passwords;
@@ -73,19 +73,19 @@ class AuthController {
                     .params(id, r.capacity() == null ? 2 : r.capacity()).update();
             default -> throw new IllegalStateException();
         }
-        return new Session(id, r.role(), tokens.issue(id, r.role()));
+        return new Session(id, r.role(), r.name(), tokens.issue(id, r.role()));
     }
 
     @PostMapping("/login")
     public Session login(@Valid @RequestBody Login l) {
-        Account user = db.sql("SELECT id, role, password_hash FROM users WHERE email = lower(?)").param(l.email())
+        Account user = db.sql("SELECT id, role, name, password_hash FROM users WHERE email = lower(?)").param(l.email())
                 .query(Account.class).optional().orElse(null);
         // Always do the slow password check, so timing does not reveal which emails exist.
         boolean ok = passwords.matches(l.password(), user == null || user.passwordHash() == null ? dummyHash : user.passwordHash());
         if (user == null || user.passwordHash() == null || !ok)
             throw ApiException.unauthorized("BAD_CREDENTIALS", "Wrong email or password");
         Role role = Role.valueOf(user.role());
-        return new Session(user.id(), role, tokens.issue(user.id(), role));
+        return new Session(user.id(), role, user.name(), tokens.issue(user.id(), role));
     }
 
     /** The first admin comes from ADMIN_EMAIL / ADMIN_PASSWORD on the server, never from a public endpoint. */

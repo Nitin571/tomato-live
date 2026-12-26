@@ -28,8 +28,9 @@ export function toast(text) {
 // sessionStorage belongs to one tab, so you can be the customer in one tab and the rider in another.
 export const session = {
   get: () => JSON.parse(sessionStorage.getItem('session') ?? 'null'),
-  set: s => sessionStorage.setItem('session', JSON.stringify(s)),
-  clear: () => sessionStorage.clear(),
+  set: s => { sessionStorage.setItem('session', JSON.stringify(s)); sessionStorage.setItem('session.' + s.role, JSON.stringify(s)); dispatchEvent(new Event('session')); },
+  last: role => JSON.parse(sessionStorage.getItem('session.' + role) ?? 'null'),
+  clear: () => { sessionStorage.clear(); dispatchEvent(new Event('session')); },
 };
 
 export async function api(method, path, body, { token = session.get()?.token, headers = {} } = {}) {
@@ -53,6 +54,11 @@ export async function login(email, password) {
   const s = await api('POST', '/api/auth/login', { email, password }, { token: null });
   session.set({ ...s, email });
   return s;
+}
+
+/** A new customer account. The address is where their orders are delivered. */
+export async function signUp(name, email, password, location) {
+  session.set({ ...await api('POST', '/api/auth/register', { role: 'CUSTOMER', name, email, password, location }, { token: null }), email });
 }
 
 /** Runs a button's action once at a time and shows what went wrong, if anything. */
