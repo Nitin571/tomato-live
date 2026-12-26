@@ -6,52 +6,62 @@
 
 **Built with:** Java 21, Spring Boot 3.5, PostgreSQL, Redis, Server-Sent Events, plain HTML/CSS/JavaScript
 
-**On this page:** [What it does](#what-it-does) · [Features](#features) · [Try it](#try-it) · [How it works](#how-it-works) · [300 orders at once](#how-it-handles-300-orders-at-once) · [Run it](#run-it-on-your-computer) · [Tests](#tests-and-results) · [API](#api) · [Deploy](#deploy-for-free-vercel--neon--upstash) · [Known limits](#known-limits) · [AI usage log](#ai-usage-log)
+**On this page:** [Problem statement](#problem-statement) · [Feature status](#feature-status) · [Try it](#try-it) · [How it works](#how-it-works) · [300 orders at once](#how-it-handles-300-orders-at-once) · [AI support](#ai-support) · [Run it](#run-it-on-your-computer) · [Tests](#tests-and-results) · [API](#api) · [Deploy](#deploy-for-free-vercel--neon--upstash) · [Known limits](#known-limits) · [AI usage log](#ai-usage-log)
 
-## What it does
+## Problem statement
 
-On a busy evening hundreds of orders become ready within minutes, and every one needs a rider. The hard part is not showing a menu. It is this:
+Tomato delivers 50,000 orders a day in one city. When food is ready, the nearest free rider must be assigned within seconds.
 
-- Two riders must never get the same order.
-- A rider who does not answer must not block an order.
-- A customer who taps "Order" twice must get one order, not two.
-- Riders send their position every few seconds, and that must not slow the database down.
+- No order may go to two riders.
+- No rider may take more orders than they can carry.
+- Customers must see the rider move live, with an arrival time (ETA).
 
-Tomato Live is built around those four problems. Four kinds of people use it:
+The task was to build the backend for this. The web pages are an extra, so the whole flow can be seen and tried.
+
+Four kinds of people use it:
 
 | Who | What they do |
 |---|---|
 | **Customer** | Orders food, pays, watches the rider live, asks "where is my order?" |
 | **Restaurant** | Accepts the order and marks the food as ready |
 | **Rider** | Shares their location, accepts or declines offers, delivers |
-| **Ops** (admin) | Sees late orders with the reason, and whether there are enough riders |
+| **Admin** (ops) | Sees late orders with the reason, and whether there are enough riders |
 
-## Features
+## Feature status
 
-**Orders and payment**
-- An order moves in fixed steps: `PLACED → ACCEPTED → READY → PICKED_UP → DELIVERED`. Skipping a step is refused.
-- Sending the same order twice creates only one order (idempotency key).
-- The restaurant can accept only after the payment is confirmed. Fake, old or repeated payment messages change nothing.
+**Mandatory: all seven work on the live link.**
 
-**Finding a rider**
-- The nearest online rider with free space is asked first, and has 30 seconds to answer.
-- No answer, or "no": the next nearest rider is asked.
-- One order can never go to two riders, and a rider never gets more orders than they can carry.
-- A rider who sends no location for 60 seconds counts as offline.
+| | Requirement | How this project does it | Status | Code |
+|---|---|---|---|---|
+| **M1** | Login and roles | JWT login for customer, restaurant, rider and admin. Input is checked, and every error has the same shape | Done | [`auth`](src/main/java/com/tomato/live/auth), [`common`](src/main/java/com/tomato/live/common) |
+| **M2** | Order state machine | `PLACED → ACCEPTED → READY → PICKED_UP → DELIVERED`. Skipping a step is refused, and there are rules for who can cancel and when. The same `Idempotency-Key` never makes a second order | Done | [`order`](src/main/java/com/tomato/live/order) |
+| **M3** | Rider locations | Every ping goes to Redis GEO, never to PostgreSQL. A rider who is silent for 60 seconds goes offline | Done | [`rider`](src/main/java/com/tomato/live/rider) |
+| **M4** | Dispatch | The nearest free rider gets an offer for 30 seconds, then the next rider is asked. Never two riders for one order, never more than a rider's capacity | Done | [`dispatch`](src/main/java/com/tomato/live/dispatch) |
+| **M5** | Live tracking | The customer gets the status, rider position and a changing ETA over Server-Sent Events | Done | [`tracking`](src/main/java/com/tomato/live/tracking) |
+| **M6** | Payments | A mock provider sends a signed webhook. Forged and old ones are refused, a repeated one changes nothing, and a restaurant can accept only a paid order | Done, no real money moves | [`payment`](src/main/java/com/tomato/live/payment) |
+| **M7** | AI support | Answers "where is my order?" and "why is it late?" through two tools that read the real order. Late orders are sorted by reason for ops | Done. The live site words answers with a template, see [AI support](#ai-support) | [`support`](src/main/java/com/tomato/live/support), [`ops`](src/main/java/com/tomato/live/ops) |
 
-**Live tracking**
-- The customer sees every status change and rider move without refreshing the page.
-- The arrival time is recalculated as the rider moves.
+**Good to have and bonus**
 
-**Support**
-- "Where is my order?" and "Why is it late?" are answered from the real order data, never guessed.
+| | Requirement | How this project does it | Status | Code |
+|---|---|---|---|---|
+| **G1** | Tests for dispatch races | Many orders, workers and accepts at the same moment, against a real PostgreSQL and Redis | Done | [`DispatchRaceTest`](src/test/java/com/tomato/live/DispatchRaceTest.java) |
+| **G2** | Simulator | 100 moving riders and 200 orders by default, more if you ask | Done | [`simulate.mjs`](simulator/simulate.mjs) |
+| **Bonus** | Batching | Two orders from one restaurant to the same area can share a rider | Done | [`dispatch`](src/main/java/com/tomato/live/dispatch) |
+| **Bonus** | Surge | When orders outnumber free riders, the search starts wider and sharing is favoured more | Done | [`SurgeService`](src/main/java/com/tomato/live/dispatch/SurgeService.java) |
+| **Bonus** | Rate limiting | Too many requests from one user get `429` | Done | [`RateLimitFilter`](src/main/java/com/tomato/live/auth/RateLimitFilter.java) |
+| **Extra** | Web pages | One page for each role | Done | [`static`](src/main/resources/static) |
 
-**Extras**
-- Two orders from one restaurant to the same area can share a rider.
-- When orders outnumber riders, the search starts wider.
-- Late orders are sorted by reason, such as a slow kitchen or no free rider.
-- Rate limits stop one user from flooding the server.
-- A load simulator plays 100 riders and 300 orders.
+What is not done is listed under [Known limits](#known-limits).
+
+**Expected architecture**
+
+| Asked for | In this project |
+|---|---|
+| Order API | Spring Boot REST API |
+| Async dispatch worker driven by a queue, never inside the HTTP request | Background workers that take jobs from a PostgreSQL queue |
+| Rider location ingestion | One small Redis script per ping |
+| Realtime gateway | Server-Sent Events at `GET /api/orders/:id/track` |
 
 ## Try it
 
@@ -110,6 +120,17 @@ Orders never go straight to riders. They wait in a queue, and a few workers take
 | All riders are full | The order waits in the queue and is tried again every 2 seconds | [`DispatchService`](src/main/java/com/tomato/live/dispatch/DispatchService.java) |
 
 Several copies of the app can run side by side, because they share the same queue. [ARCHITECTURE.md](ARCHITECTURE.md) explains each decision and what it costs.
+
+## AI support
+
+1. The customer asks a question, for example "Why is my order late?"
+2. Two tools read the real data: `get_order_status` and `get_delay_report`. They only show orders the caller is allowed to see.
+3. If `ANTHROPIC_API_KEY` is set, Claude calls these tools and writes the answer. The status and the minutes in its answer are then compared with the tool results.
+4. If they do not match, Claude cannot be reached, or no key is set, a fixed template writes the answer from the same facts.
+
+This check is there to stop an invented status from reaching the customer. `answered_by` in the response says who wrote it, and `tool_calls` shows the data behind it. The live site runs without a key, so it answers with the template.
+
+Delay reasons for ops come from fixed rules, not from AI: each step has a time limit, and the step that went furthest over it is the main reason.
 
 ## Run it on your computer
 
@@ -175,6 +196,22 @@ In the 1 second test, 100 riders can carry only 200 orders at a time, so the res
 | `POST /api/eval/actors` | test hook | Only with `EVAL_HOOKS_ENABLED=true` |
 
 The full list with request bodies is at `/docs`.
+
+**Payment webhook.** Body: `{"id", "type": "payment.succeeded", "data": {"order_id", "amount"}}`. Header: `X-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>`.
+
+**Test hook.** `POST /api/eval/actors` creates riders, restaurants and customers with login tokens:
+
+```json
+{"riders": 3, "restaurants": 1, "customers": 1, "near": {"lat": 12.9716, "lng": 77.5946}, "rider_capacity": 2}
+```
+
+**Live tracking.** `GET /api/orders/:id/track` first sends a `snapshot` event, then `status`, `location` and `eta` events. Each one carries the full current state.
+
+**Errors** always look like this:
+
+```json
+{"error": {"code": "ILLEGAL_TRANSITION", "message": "An order cannot go from PLACED to READY", "details": [], "request_id": "..."}}
+```
 
 ## Project folders
 
