@@ -39,7 +39,7 @@ Four kinds of people use it:
 | **M4** | Dispatch | The nearest free rider gets an offer for 30 seconds, then the next rider is asked. Never two riders for one order, never more than a rider's capacity | Done | [`dispatch`](src/main/java/com/tomato/live/dispatch) |
 | **M5** | Live tracking | The customer gets the status, rider position and a changing ETA over Server-Sent Events | Done | [`tracking`](src/main/java/com/tomato/live/tracking) |
 | **M6** | Payments | A mock provider sends a signed webhook. Forged and old ones are refused, a repeated one changes nothing, and a restaurant can accept only a paid order | Done, no real money moves | [`payment`](src/main/java/com/tomato/live/payment) |
-| **M7** | AI support | Answers "where is my order?" and "why is it late?" through two tools that read the real order. Late orders are sorted by reason for ops | Done. The live site words answers with a template, see [AI support](#ai-support) | [`support`](src/main/java/com/tomato/live/support), [`ops`](src/main/java/com/tomato/live/ops) |
+| **M7** | AI support | Answers "where is my order?" and "why is it late?" through two tools that read the real order. Late orders are sorted by reason for ops | Done. Google Gemini words the answers on the live site, see [AI support](#ai-support) | [`support`](src/main/java/com/tomato/live/support), [`ops`](src/main/java/com/tomato/live/ops) |
 
 **Good to have and bonus**
 
@@ -130,7 +130,7 @@ Several copies of the app can run side by side, because they share the same queu
 3. If `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` is set, Google Gemini or Claude calls these tools and writes the answer. The status and the minutes in its answer are then compared with the tool results.
 4. If they do not match, the AI cannot be reached, or no key is set, a fixed template writes the answer from the same facts.
 
-This check is there to stop an invented status from reaching the customer. `answered_by` in the response says who wrote it, and `tool_calls` shows the data behind it. The live site runs without a key, so it answers with the template.
+This check is there to stop an invented status from reaching the customer. `answered_by` in the response says who wrote it, and `tool_calls` shows the data behind it. The live site uses Gemini (`gemini-3.5-flash-lite`, free tier).
 
 Delay reasons for ops come from fixed rules, not from AI: each step has a time limit, and the step that went furthest over it is the main reason.
 
@@ -177,7 +177,7 @@ In the 1 second test, 100 riders can carry only 200 orders at a time, so the res
 
 **Automated tests:** `mvn verify` runs 29 tests. Three check the architecture rules. The others use a real PostgreSQL or Redis or go over HTTP: many accepts at the same moment, late accepts, rider limits, repeated payments, tracking and support. GitHub runs them on every push.
 
-**Live site**, 26 December 2026: 27 checks over the public API passed, covering login, orders, payment, dispatch, the 30 second timeout, tracking and support. A small run of 20 orders with 10 riders was fully delivered. The 300-order load was **not** run there, because Vercel does not allow load tests without permission.
+**Live site**, 26 December 2026: 27 checks over the public API passed, covering login, orders, payment, dispatch, the 30 second timeout, tracking and support. A small run of 20 orders with 10 riders was fully delivered. Gemini answered real questions in English and Hindi with the correct status, and refused to call an order delivered when it was not. The 300-order load was **not** run there, because Vercel does not allow load tests without permission.
 
 **Vercel freeze:** Vercel pauses the app when no request runs. In a simulated pause, an ignored offer still expired and the next rider was asked after 30.3 seconds.
 
@@ -255,7 +255,8 @@ Free limits to know: Vercel includes 4 hours of CPU time a month and Upstash 500
 
 - **A rider who accepts and then disappears** is not replaced automatically. Ops sees `RIDER_OFFLINE`, and the restaurant can cancel.
 - **Payments are simulated.** The signed messages are real, but no money moves. Refunds are only marked `REFUND_PENDING`.
-- **Support answers use a template** unless a Gemini or Anthropic API key is set. The Claude version was tested only against a fake Claude server.
+- **Support answers use a template** when no AI key is set, or when the free Gemini limit is reached. The Claude version was tested only against a fake Claude server.
+- **Questions and order details go to Google** when Gemini answers. On the free tier Google may use them to improve its products, so real customers would need the paid tier.
 - **Arrival times** use straight-line distance and know nothing about traffic.
 - **The demo logins and the test hook are public on purpose.** Turn both off for real use.
 
