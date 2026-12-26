@@ -22,5 +22,6 @@ public record TomatoProperties(
 
     public record RateLimit(boolean enabled, int per10s, int loginPerMinute, int supportPerMinute) {}
 
-    public record Support(String anthropicApiKey, String model, String baseUrl) {}
+    public record Support(String anthropicApiKey, String model, String baseUrl,
+                          String geminiApiKey, String geminiModel, String geminiBaseUrl) {}
 }

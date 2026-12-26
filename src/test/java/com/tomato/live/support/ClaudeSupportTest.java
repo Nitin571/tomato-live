@@ -34,7 +34,7 @@ class ClaudeSupportTest {
         server.start();
         try {
             var props = new TomatoProperties(null, null, false, null, null, null, null, null, null, null, null,
-                    new TomatoProperties.Support("test-key", "claude-opus-5-6", "http://localhost:" + server.getAddress().getPort()));
+                    new TomatoProperties.Support("test-key", "claude-opus-5-6", "http://localhost:" + server.getAddress().getPort(), null, null, null));
             String answer = new ClaudeSupport(props).answer("where is it?", order, (tool, id) -> "{\"status\":\"READY\"}");
             assertThat(answer).isEqualTo("Your food is READY.");
             assertThat(requests).hasSize(2);

@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -20,8 +19,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * Answers support questions from tool results only.
- * Claude writes the sentence when a key is configured. Its answer is then checked against the tool results;
- * if it does not match, or Claude is unavailable, a fixed template filled with the same facts is used instead.
+ * An AI model (Gemini or Claude) writes the sentence when its key is configured. The answer is then checked against the
+ * tool results; if it does not match, or the model is unavailable, a fixed template filled with the same facts is used instead.
  */
 @Service
 class SupportService {
@@ -36,12 +35,12 @@ class SupportService {
     private static final Pattern ABOUT_STATUS = Pattern.compile("where|status|when|eta|track|arriv|reach|order|food|rider|kahan|kab");
 
     private final SupportTools tools;
-    private final Optional<ClaudeSupport> claude;
+    private final List<AiSupport> models;
     private final ObjectMapper json;
 
-    SupportService(SupportTools tools, Optional<ClaudeSupport> claude, ObjectMapper json) {
+    SupportService(SupportTools tools, List<AiSupport> models, ObjectMapper json) {
         this.tools = tools;
-        this.claude = claude;
+        this.models = models;
         this.json = json;
     }
 
@@ -52,18 +51,18 @@ class SupportService {
         }
         UUID orderId = tools.resolve(caller, named);      // 404 or 403 here if it does not exist or is not theirs
 
-        if (claude.isPresent()) {
+        for (AiSupport ai : models) {          // empty when no key is set
             List<ToolCall> calls = new ArrayList<>();
             try {
-                String text = claude.get().answer(question, orderId, (tool, id) -> {
+                String text = ai.answer(question, orderId, (tool, id) -> {
                     Map<String, Object> result = tools.run(tool, caller, id);
                     calls.add(new ToolCall(tool, result));
                     return write(result);
                 });
-                if (grounded(text, calls)) return new Answer(text, orderId, status(calls), "claude", calls);
-                log.warn("Claude's answer did not match the order data, using the template");
+                if (grounded(text, calls)) return new Answer(text, orderId, status(calls), ai.name(), calls);
+                log.warn("The answer from {} did not match the order data and was not used", ai.name());
             } catch (RuntimeException e) {
-                log.warn("Claude is unavailable, using the template: {}", e.toString());
+                log.warn("{} is unavailable: {}", ai.name(), e.toString());
             }
         }
         return template(caller, question.toLowerCase(Locale.ROOT) + " ", orderId);

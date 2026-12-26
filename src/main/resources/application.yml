@@ -70,3 +70,6 @@ tomato:
     anthropic-api-key: ${ANTHROPIC_API_KEY:}
     model: ${CLAUDE_MODEL:claude-opus-5-6}
     base-url: ${ANTHROPIC_BASE_URL:}
+    gemini-api-key: ${GEMINI_API_KEY:}
+    gemini-model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+    gemini-base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com}

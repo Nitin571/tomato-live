@@ -10,6 +10,7 @@ services:
       EVAL_HOOKS_ENABLED: "true"
       JWT_SECRET: local-development-secret-not-for-production
       DEMO_ACCOUNTS_ENABLED: "true"
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     depends_on:
       db: { condition: service_healthy }

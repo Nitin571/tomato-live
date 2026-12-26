@@ -127,8 +127,8 @@ Several copies of the app can run side by side, because they share the same queu
 
 1. The customer asks a question, for example "Why is my order late?"
 2. Two tools read the real data: `get_order_status` and `get_delay_report`. They only show orders the caller is allowed to see.
-3. If `ANTHROPIC_API_KEY` is set, Claude calls these tools and writes the answer. The status and the minutes in its answer are then compared with the tool results.
-4. If they do not match, Claude cannot be reached, or no key is set, a fixed template writes the answer from the same facts.
+3. If `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` is set, Google Gemini or Claude calls these tools and writes the answer. The status and the minutes in its answer are then compared with the tool results.
+4. If they do not match, the AI cannot be reached, or no key is set, a fixed template writes the answer from the same facts.
 
 This check is there to stop an invented status from reaching the customer. `answered_by` in the response says who wrote it, and `tool_calls` shows the data behind it. The live site runs without a key, so it answers with the template.
 
@@ -175,7 +175,7 @@ mvn verify
 
 In the 1 second test, 100 riders can carry only 200 orders at a time, so the rest had to wait for a free rider, some for about a minute.
 
-**Automated tests:** `mvn verify` runs 26 tests. Three check the architecture rules. The others use a real PostgreSQL or Redis or go over HTTP: many accepts at the same moment, late accepts, rider limits, repeated payments, tracking and support. GitHub runs them on every push.
+**Automated tests:** `mvn verify` runs 29 tests. Three check the architecture rules. The others use a real PostgreSQL or Redis or go over HTTP: many accepts at the same moment, late accepts, rider limits, repeated payments, tracking and support. GitHub runs them on every push.
 
 **Live site**, 26 December 2026: 27 checks over the public API passed, covering login, orders, payment, dispatch, the 30 second timeout, tracking and support. A small run of 20 orders with 10 riders was fully delivered. The 300-order load was **not** run there, because Vercel does not allow load tests without permission.
 
@@ -255,7 +255,7 @@ Free limits to know: Vercel includes 4 hours of CPU time a month and Upstash 500
 
 - **A rider who accepts and then disappears** is not replaced automatically. Ops sees `RIDER_OFFLINE`, and the restaurant can cancel.
 - **Payments are simulated.** The signed messages are real, but no money moves. Refunds are only marked `REFUND_PENDING`.
-- **Support answers use a template** unless an Anthropic API key is set. The Claude version was tested only against a fake Claude server.
+- **Support answers use a template** unless a Gemini or Anthropic API key is set. The Claude version was tested only against a fake Claude server.
 - **Arrival times** use straight-line distance and know nothing about traffic.
 - **The demo logins and the test hook are public on purpose.** Turn both off for real use.
 

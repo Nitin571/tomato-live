@@ -36,7 +36,7 @@ flowchart TB
   end
   PG[(PostgreSQL<br/>orders, offers, rider load,<br/>dispatch queue)]
   RD[(Redis<br/>rider positions, last seen,<br/>pub/sub, rate limits)]
-  AI[Claude, optional]
+  AI[Gemini or Claude, optional]
 
   Browser -->|HTTP| API
   SSE -->|live events| Browser

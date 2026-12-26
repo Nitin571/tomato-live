@@ -31,7 +31,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 /** Runs the real app over real HTTP with a real Postgres and Redis (Docker). Offers last 2 seconds here to keep tests quick. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "tomato.eval-hooks-enabled=true", "tomato.dispatch.offer-ttl=2s", "tomato.dispatch.retry-delay=300ms",
-        "tomato.dispatch.reoffer-delay=500ms", "tomato.support.anthropic-api-key=",
+        "tomato.dispatch.reoffer-delay=500ms", "tomato.support.anthropic-api-key=", "tomato.support.gemini-api-key=",
         "tomato.admin-email=admin@test.dev", "tomato.admin-password=admin-password"})
 abstract class ApiTest {
     static final PostgreSQLContainer<?> PG = new PostgreSQLContainer<>("postgres:17.12-alpine");
