@@ -86,7 +86,7 @@ The free server sleeps when nobody uses it, so the first page can take about 15 
 3. **Rider:** go online, take the offer, ride to the kitchen, ride to the customer.
 4. Watch the customer tab while the rider moves.
 
-**See an order move to the next rider:** open the rider page in two tabs, choose Arjun in one and Kabir in the other, and put both online. When Arjun presses *Not this one*, or lets the 30 seconds run out, Kabir gets the offer. If nobody else can take it, Arjun is asked again after a minute.
+**See an order move to the next rider:** on the rider page, put Arjun online, then choose Kabir and put Kabir online too. Both stay online while you switch between them. When Arjun presses *Not this one*, or lets the 30 seconds run out, Kabir gets the offer. If nobody else can take it, Arjun is asked again after a minute.
 
 ## How it works
 

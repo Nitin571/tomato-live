@@ -40,24 +40,38 @@ export function kitchen(main, _, config) {
 
 const metres = (a, b) => Math.hypot((a.lat - b.lat) * 111_320, (a.lng - b.lng) * 111_320 * Math.cos(a.lat * Math.PI / 180));
 
+/** Riders on duty in this tab: position, login and the online switch of each one. Logging out ends every shift. */
+const shifts = () => JSON.parse(sessionStorage.getItem('shifts') ?? '{}');
+const saveShift = (id, change) => { const all = shifts(); all[id] = { ...all[id], ...change }; sessionStorage.setItem('shifts', JSON.stringify(all)); };
+
+// Every online rider sends a position every 5 seconds, also while you look at the other rider or another page.
+// The clock runs in a worker, because browsers slow down the timers of a tab in the background.
+// A tab nobody has looked at for 2 hours stops, so a forgotten one does not keep the free server awake.
+let seenAt = Date.now();
+new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 5000)']))).onmessage = () => {
+  if (!document.hidden) seenAt = Date.now();
+  if (Date.now() - seenAt > 2 * 3600_000) return;
+  for (const [id, s] of Object.entries(shifts())) if (s.online) api('POST', `/api/riders/${id}/location`, s.pos, { token: s.token }).catch(e => console.warn(e.message));
+};
+
 export function rider(main, _, config) {
   const riders = config.demo_accounts ? Object.entries(DEMO_RIDERS) : [];
   const me = session.get(), base = `/api/riders/${me.id}`;
-  let pos = JSON.parse(sessionStorage.getItem('pos') ?? 'null') ?? (me.email === 'rider2@tomato.demo' ? { lat: 26.9300, lng: 75.8080 } : { lat: 26.9095, lng: 75.7955 });
-  let online = sessionStorage.getItem('online') === '1', alive = true, riding = false, drawn = '', ahead = [], pins = 0;
+  saveShift(me.id, { token: me.token, email: me.email });
+  let pos = shifts()[me.id].pos ?? (me.email === 'rider2@tomato.demo' ? { lat: 26.9300, lng: 75.8080 } : { lat: 26.9095, lng: 75.7955 });
+  let online = shifts()[me.id].online ?? false, alive = true, riding = false, drawn = '', ahead = [], pins = 0;
   main.innerHTML = `<div class="page-head"><div><h1>Your shift</h1><p class="soft">Go online to receive offers. You have 30 seconds to take each one, and can carry two orders.</p></div>
-      <div class="row">${riders.length ? `<div class="chips" role="group" aria-label="Which rider">${riders.map(([name, email]) => `<button data-rider="${email}" aria-pressed="${email === me.email}">${name}</button>`).join('')}</div>` : ''}<label class="switch"><input type="checkbox" role="switch" ${online ? 'checked' : ''}><span id="state"></span></label></div></div>
+      <div class="row">${riders.length ? `<div class="chips" role="group" aria-label="Which rider">${riders.map(([name, email]) => `<button data-rider="${email}" aria-pressed="${email === me.email}">${name}<i></i></button>`).join('')}</div>` : ''}<label class="switch"><input type="checkbox" role="switch" ${online ? 'checked' : ''}><span id="state"></span></label></div></div>
     <div class="ride"><div class="map" aria-label="Map with your position"></div><div class="side-col" id="work"></div></div>`;
   main.querySelectorAll('[data-rider]').forEach(b => b.onclick = () => busy(b, async () => {
     if (b.dataset.rider === me.email) return;
+    if (riding) throw new Error('Finish this ride first.');
     await login(b.dataset.rider, DEMO_PASSWORD);
-    sessionStorage.removeItem('pos');              // each rider starts from their own corner
-    sessionStorage.removeItem('online');
     dispatchEvent(new Event('hashchange'));        // draw the page again for this rider
   }));
   const map = new LiveMap($('.map', main), [pos.lat, pos.lng], 14);
   const ping = async () => {
-    sessionStorage.setItem('pos', JSON.stringify(pos));
+    saveShift(me.id, { pos });
     map.pin('rider', 'rider', pos, 'You');
     if (ahead.length) map.route([pos, ...ahead]);
     if (online) await api('POST', base + '/location', pos);
@@ -65,12 +79,24 @@ export function rider(main, _, config) {
   const setState = () => { $('#state').textContent = online ? 'Online' : 'Offline'; };
   $('.switch input').onchange = e => {
     online = e.target.checked;
-    sessionStorage.setItem('online', online ? '1' : '0');
+    saveShift(me.id, { online });
     setState();
+    chips();
     ping().catch(x => toast(x.message));
     refresh().catch(() => {});
   };
   setState();
+  /** Shows on each rider's button whether they are online, and whether an offer is waiting for them. */
+  const chips = async () => {
+    const all = Object.entries(shifts());
+    for (const b of main.querySelectorAll('[data-rider]')) {
+      const [id, s] = all.find(([, x]) => x.email === b.dataset.rider) ?? [];
+      const waiting = s?.online && id !== me.id ? (await api('GET', `/api/riders/${id}/offers`, undefined, { token: s.token })).offers.length : 0;
+      if (!alive) return;
+      b.classList.toggle('on-duty', !!s?.online);
+      $('i', b).textContent = waiting ? ` ${waiting} new ${waiting === 1 ? 'offer' : 'offers'}` : s?.online ? ' online' : '';
+    }
+  };
 
   /** The stops still to make, nearest first: all kitchens, then all customers. Orders with the same address share a stop. */
   const plan = jobs => {
@@ -148,7 +174,8 @@ export function rider(main, _, config) {
     bar.style.width = Math.min(100, left / 30 * 100) + '%';
     $(`[data-left="${o.offer_id}"]`).textContent = `${Math.ceil(left)} s left`;
   };
-  const stops = [every(5000, async () => { if (!riding) await ping(); }, 10), every(1000, refresh, 10)];
+  ping().catch(x => toast(x.message));
+  const stops = [every(3000, chips), every(1000, refresh, 10)];
   return () => { alive = false; stops.forEach(s => s()); map.destroy(); };
 }
 

@@ -1,4 +1,4 @@
-import { $, api, busy, DEMO_PASSWORD, HOME, login, session, toast } from './core.js';
+import { $, api, busy, DEMO_PASSWORD, HOME, login, session, sleep, toast } from './core.js';
 import { landing } from './landing.js';
 import { shop, tracking } from './customer.js';
 import { kitchen, ops, rider } from './staff.js';
@@ -48,7 +48,7 @@ async function show() {
         const s = session.get();
         if (!config.demo_accounts || (s && !s.email?.endsWith('@tomato.demo'))) throw new Error('Log in to see this page.');
         await login(email, DEMO_PASSWORD);
-        ['online', 'pos', 'kitchen'].forEach(k => sessionStorage.removeItem(k));   // left over from the previous role
+        sessionStorage.removeItem('kitchen');       // left over from an earlier login
       } catch (e) {
         toast(session.get() ? `Log in as ${role.toLowerCase()} to see this page.` : e.message);
         wanted = { role, hash };
@@ -66,6 +66,11 @@ async function show() {
   leave = hash === '#/login' ? loginPage(main) : landing(main, config);
 }
 
-try { config = await api('GET', '/api/config'); } catch (e) { toast(e.message); }
+// The free server sleeps when nobody visits and needs about 15 seconds to start. Say so, and try again if it is not ready.
+const waking = setTimeout(() => { $('#main').innerHTML = '<p class="empty" role="status">Waking up the kitchen. The first visit can take about 15 seconds…</p>'; }, 1200);
+for (let i = 1; i <= 10; i++) {
+  try { config = await api('GET', '/api/config'); break; } catch (e) { if (i === 10) toast(e.message); else await sleep(2000); }
+}
+clearTimeout(waking);
 addEventListener('hashchange', show);
 show();

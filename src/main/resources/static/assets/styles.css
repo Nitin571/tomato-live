@@ -99,6 +99,7 @@ label { display: grid; gap: .3rem; font-weight: 600; font-size: .9rem; }
 .switch input::after { content: ""; position: absolute; width: 26px; height: 26px; left: 4px; top: 4px; border-radius: 50%; background: #fff; transition: transform .2s; } .switch input:checked { background: var(--leaf); } .switch input:checked::after { transform: translateX(24px); }
 .offer, .job { background: var(--card); border-radius: 16px; box-shadow: var(--shade); padding: 1.2rem; display: grid; gap: .8rem; } .offer { box-shadow: 0 0 0 2px var(--tomato), var(--shade); animation: print .3s ease-out; }
 #open h2 { margin-bottom: .9rem; } .open { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 1rem; margin: 0 0 2rem; } .open .job { grid-template-columns: 1fr auto; align-items: center; } .open .job p { margin-top: .2rem; } .open .job.due { box-shadow: 0 0 0 2px var(--tomato), var(--shade); } .open .row { flex-direction: column; gap: .3rem; }
+.chips i { font-style: normal; font-weight: 500; } .chips .on-duty::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 9px; background: #2fa35a; margin-right: .45rem; }
 .offer .bar { height: 8px; border-radius: 9px; background: var(--line); overflow: hidden; } .offer .bar i { display: block; height: 100%; background: var(--tomato); transition: width 1s linear; }
 
 /* operations */
