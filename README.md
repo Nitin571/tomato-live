@@ -63,6 +63,8 @@ What is not done is listed under [Known limits](#known-limits).
 | Rider location ingestion | One small Redis script per ping |
 | Realtime gateway | Server-Sent Events at `GET /api/orders/:id/track` |
 
+The rules behind this, such as "only the worker may dispatch", are checked by [`ArchitectureTest`](src/test/java/com/tomato/live/ArchitectureTest.java) on every build. Details are in [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## Try it
 
 The free server sleeps when nobody uses it, so the first page can take about 15 seconds.
@@ -173,7 +175,7 @@ mvn verify
 
 In the 1 second test, 100 riders can carry only 200 orders at a time, so the rest had to wait for a free rider, some for about a minute.
 
-**Automated tests:** `mvn verify` runs 23 tests against a real PostgreSQL and Redis, most of them over HTTP: many accepts at the same moment, late accepts, rider limits, repeated payments, tracking and support. GitHub runs them on every push.
+**Automated tests:** `mvn verify` runs 26 tests. Three check the architecture rules. The others use a real PostgreSQL or Redis or go over HTTP: many accepts at the same moment, late accepts, rider limits, repeated payments, tracking and support. GitHub runs them on every push.
 
 **Live site**, 26 December 2026: 27 checks over the public API passed, covering login, orders, payment, dispatch, the 30 second timeout, tracking and support. A small run of 20 orders with 10 riders was fully delivered. The 300-order load was **not** run there, because Vercel does not allow load tests without permission.
 

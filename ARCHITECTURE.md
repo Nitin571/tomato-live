@@ -2,6 +2,24 @@
 
 One Spring Boot application serves the web pages, the API and the live streams. It also runs the dispatch worker, in background threads. PostgreSQL holds everything that must not be lost. Redis holds what is only true right now.
 
+## The four parts
+
+The brief expects four parts. All of them are in one deployable, each in its own package.
+
+| Expected | What does it here | Package | Rule it must keep |
+|---|---|---|---|
+| **Order API** | Spring Boot REST API | `order` | Saves and answers. It never looks for a rider |
+| **Async dispatch worker, driven by a queue** | `DispatchWorker` takes jobs from the `dispatch_jobs` table, 8 at a time | `dispatch` | Never runs inside an HTTP request |
+| **Rider location ingestion** | `LocationStore`, one Redis script per ping | `rider` | Never writes to PostgreSQL |
+| **Realtime gateway** | `TrackingGateway`, Server-Sent Events fed by Redis pub/sub | `tracking` | Only shows what happened, never decides |
+
+Three of these rules are checked by `ArchitectureTest` on every build: only the worker may dispatch, location code may not use PostgreSQL, and tracking may not use dispatch. A change that breaks one fails the build.
+
+Measured with one order on the live site, 26 December 2026, from a laptop in India to a server in the US:
+
+- The restaurant's `READY` request was answered in 300 ms, with no rider in the answer. The worker's offer was visible about 290 ms later.
+- A rider's move reached the customer's stream in 260 to 340 ms.
+
 ## Diagram
 
 ```mermaid
@@ -143,6 +161,7 @@ Beyond that: give each city its own Redis keys, then its own Redis server. "Near
 | Decision | Why | What it costs |
 |---|---|---|
 | **The queue is a Postgres table**, not Kafka or Redis | "Order is READY" and "job exists" are saved in one transaction, so a crash cannot lose an order | Lower top speed. 50,000 orders a day is under one per second on average, so there is plenty of room |
+| **One deployable**, not microservices | One thing to deploy, and "order saved" and "job queued" can share one transaction | The packages call each other directly, so splitting them later takes work. The worker and the gateway would be the first to move out |
 | **Positions only in Redis** | Fast, and Postgres stays quiet | No history of a rider's route |
 | **SSE**, not WebSocket | Tracking only goes one way, browsers reconnect by themselves, plain HTTP | The browser cannot send a header, so the token is allowed in the URL for this one path |
 | **Every event carries the full state** | A missed event does no harm | Slightly bigger messages |

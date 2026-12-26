@@ -76,7 +76,7 @@ class OrderController {
     }
 
     @Operation(summary = "Live tracking stream (Server-Sent Events)",
-            description = "Events: snapshot, status, location. Each carries the full current state. "
+            description = "Events: snapshot, status, location, eta. Each carries the full current state. "
                     + "Browsers may pass the token as ?token= because EventSource cannot send headers.")
     @GetMapping(value = "/{orderId}/track", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     SseEmitter track(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID orderId, HttpServletResponse res) {
