@@ -7,12 +7,12 @@ const ROUTES = [
   [/^#\/order$/, 'CUSTOMER', shop], [/^#\/order\/([\w-]+)$/, 'CUSTOMER', tracking],
   [/^#\/kitchen$/, 'RESTAURANT', kitchen], [/^#\/ride$/, 'RIDER', rider], [/^#\/ops$/, 'ADMIN', ops],
 ];
-const NAME = { CUSTOMER: 'Menus', RESTAURANT: 'Tickets', RIDER: 'My shift', ADMIN: 'City' };
+const NAME = { CUSTOMER: 'Order food', RESTAURANT: 'Orders', RIDER: 'My shift', ADMIN: 'Operations' };
 let leave = () => {}, wanted = null, config = {};
 
 function nav() {
   const s = session.get();
-  $('#nav').innerHTML = `${s ? `<a href="${HOME[s.role]}">${NAME[s.role]}</a>` : ''}<a href="/docs"${s ? ' class="wide"' : ''}>API docs</a>${s ? '<button class="text" id="out">Log out</button>' : '<a href="#/login">Log in</a>'}`;
+  $('#nav').innerHTML = `${s ? `<a href="${HOME[s.role]}">${NAME[s.role]}</a>` : ''}${s ? '<button class="text" id="out">Log out</button>' : '<a class="wide" href="#/order">Order food</a><a class="btn" href="#/login">Log in</a>'}`;
   if ($('#out')) $('#out').onclick = () => { session.clear(); location.hash = '#/'; nav(); };
 }
 
@@ -35,6 +35,7 @@ async function show() {
   leave();
   leave = () => {};
   const main = $('#main'), hash = location.hash || '#/';
+  main.className = '';
   scrollTo(0, 0);
   for (const [pattern, role, page] of ROUTES) {
     const m = hash.match(pattern);

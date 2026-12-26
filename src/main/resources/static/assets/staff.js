@@ -1,11 +1,11 @@
 // The three working screens: kitchen, rider and ops.
-import { $, api, busy, clock, DEMO_KITCHENS, DEMO_PASSWORD, esc, every, FINAL, LABEL, LiveMap, login, minutes, money, path, session, short, sleep, toast } from './core.js';
+import { $, api, busy, clock, DEMO_KITCHENS, DEMO_PASSWORD, DEMO_RIDERS, esc, every, FINAL, LABEL, LiveMap, login, minutes, money, path, session, short, sleep, toast } from './core.js';
 
 const move = (id, status) => api('POST', `/api/orders/${id}/status`, { status });
 
 export function kitchen(main, _, config) {
   const kitchens = config.demo_accounts ? Object.entries(DEMO_KITCHENS) : [];
-  main.innerHTML = `<div class="page-head"><div><h1>Kitchen tickets</h1><p class="soft">New tickets appear by themselves. Marking one ready calls the nearest rider.</p></div>
+  main.innerHTML = `<div class="page-head"><div><h1>Orders</h1><p class="soft">New orders appear by themselves. Mark one ready and the nearest rider is called.</p></div>
       ${kitchens.length ? `<div class="chips" role="group" aria-label="Which kitchen">${kitchens.map(([name, email]) => `<button data-kitchen="${email}" aria-pressed="false">${esc(name)}</button>`).join('')}</div>` : ''}</div>
     <div class="rail">${[['new', 'New'], ['cook', 'Cooking'], ['wait', 'Ready for pickup']].map(([k, t]) => `<section><header><h2>${t}</h2><span class="mono" id="n-${k}">0</span></header><div id="${k}"></div></section>`).join('')}</div>`;
   let seen = '';
@@ -28,7 +28,7 @@ export function kitchen(main, _, config) {
       ${o.status === 'READY' ? `<p>${o.rider_id ? 'Rider is on the way' : 'Asking nearby riders…'}</p>` : `<div class="row">
         ${o.status === 'PLACED' ? `<button data-id="${o.id}" data-to="ACCEPTED" ${o.payment_status === 'PAID' ? '' : 'disabled'}>Accept</button>` : `<button class="go" data-id="${o.id}" data-to="READY">Food is ready</button>`}
         <button class="text" data-id="${o.id}" data-to="CANCELLED">${o.status === 'PLACED' ? 'Decline' : 'Cancel'}</button></div>`}</article>`;
-    for (const [k, status, empty] of [['new', 'PLACED', 'No new tickets.'], ['cook', 'ACCEPTED', 'Nothing on the stove.'], ['wait', 'READY', 'Nothing waiting.']]) {
+    for (const [k, status, empty] of [['new', 'PLACED', 'No new orders.'], ['cook', 'ACCEPTED', 'Nothing on the stove.'], ['wait', 'READY', 'Nothing waiting.']]) {
       const list = live.filter(o => o.status === status);
       $('#n-' + k).textContent = list.length;
       $('#' + k).innerHTML = list.map(ticket).join('') || `<p class="empty">${empty}</p>`;
@@ -38,13 +38,21 @@ export function kitchen(main, _, config) {
   return every(2500, load);
 }
 
-export function rider(main) {
+export function rider(main, _, config) {
+  const riders = config.demo_accounts ? Object.entries(DEMO_RIDERS) : [];
   const me = session.get(), base = `/api/riders/${me.id}`;
-  let pos = JSON.parse(sessionStorage.getItem('pos') ?? 'null') ?? { lat: 26.9095, lng: 75.7955 };
+  let pos = JSON.parse(sessionStorage.getItem('pos') ?? 'null') ?? (me.email === 'rider2@tomato.demo' ? { lat: 26.9300, lng: 75.8080 } : { lat: 26.9095, lng: 75.7955 });
   let online = sessionStorage.getItem('online') === '1', alive = true, riding = false, drawn = '';
   main.innerHTML = `<div class="page-head"><div><h1>Your shift</h1><p class="soft">Go online to receive offers. You have 30 seconds to take each one, and can carry two orders.</p></div>
-      <label class="switch"><input type="checkbox" role="switch" ${online ? 'checked' : ''}><span id="state"></span></label></div>
+      <div class="row">${riders.length ? `<div class="chips" role="group" aria-label="Which rider">${riders.map(([name, email]) => `<button data-rider="${email}" aria-pressed="${email === me.email}">${name}</button>`).join('')}</div>` : ''}<label class="switch"><input type="checkbox" role="switch" ${online ? 'checked' : ''}><span id="state"></span></label></div></div>
     <div class="ride"><div class="map" aria-label="Map with your position"></div><div class="side-col" id="work"></div></div>`;
+  main.querySelectorAll('[data-rider]').forEach(b => b.onclick = () => busy(b, async () => {
+    if (b.dataset.rider === me.email) return;
+    await login(b.dataset.rider, DEMO_PASSWORD);
+    sessionStorage.removeItem('pos');              // each rider starts from their own corner
+    sessionStorage.removeItem('online');
+    dispatchEvent(new Event('hashchange'));        // draw the page again for this rider
+  }));
   const map = new LiveMap($('.map', main), [pos.lat, pos.lng], 14);
   const ping = async () => {
     sessionStorage.setItem('pos', JSON.stringify(pos));
@@ -92,7 +100,7 @@ export function rider(main) {
         ${o.status === 'READY' ? `<button data-ride="${o.id}" data-to="PICKED_UP">Ride to the kitchen and pick up</button>` : `<button class="go" data-ride="${o.id}" data-to="DELIVERED">Ride to the customer and deliver</button>`}</article>`).join('')
       || `<p class="empty">${online ? 'You are online. Offers will appear here.' : 'You are offline. Use the switch above to start.'}</p>`;
     offers.forEach(o => countdown($(`[data-bar="${o.offer_id}"]`), o));
-    main.querySelectorAll('[data-offer]').forEach(b => b.onclick = () => busy(b, async () => { try { await api('POST', `${base}/offers/${b.dataset.offer}/${b.dataset.act}`); } finally { await refresh(); } }));
+    main.querySelectorAll('[data-offer]').forEach(b => b.onclick = () => busy(b, async () => { try { await api('POST', `${base}/offers/${b.dataset.offer}/${b.dataset.act}`); if (b.dataset.act === 'reject') toast('Passed to the next rider. If nobody else can take it, it comes back to you in about a minute.'); } finally { await refresh(); } }));
     main.querySelectorAll('[data-ride]').forEach(b => b.onclick = () => busy(b, async () => {
       const o = jobs.find(x => x.id === b.dataset.ride);
       b.textContent = 'Riding…';
@@ -116,7 +124,7 @@ const REASON = { PAYMENT_PENDING: 'Payment pending', RESTAURANT_SLOW_TO_ACCEPT: 
   RIDER_OFFLINE: 'Rider went offline', RIDER_SLOW_TO_PICK_UP: 'Slow pickup', SLOW_ON_THE_ROAD: 'Slow on the road', SMALL_DELAYS: 'Many small delays' };
 
 export function ops(main) {
-  main.innerHTML = '<div class="page-head"><div><h1>City right now</h1><p class="soft">Refreshes every 5 seconds.</p></div></div><div id="body"><p class="empty">Counting…</p></div>';
+  main.innerHTML = '<div class="page-head"><div><h1>Jaipur right now</h1><p class="soft">Refreshes every 5 seconds.</p></div></div><div id="body"><p class="empty">Counting…</p></div>';
   return every(5000, async () => {
     const [s, d] = await Promise.all([api('GET', '/api/ops/surge'), api('GET', '/api/ops/delays')]);
     if (!$('#body')) return;

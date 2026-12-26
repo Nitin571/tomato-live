@@ -12,6 +12,7 @@ export const FINAL = ['DELIVERED', 'CANCELLED'];
 export const LABEL = { PLACED: 'Placed', ACCEPTED: 'Cooking', READY: 'Ready', PICKED_UP: 'On the way', DELIVERED: 'Delivered', CANCELLED: 'Cancelled' };
 export const DEMO = { CUSTOMER: 'customer@tomato.demo', RESTAURANT: 'restaurant@tomato.demo', RIDER: 'rider@tomato.demo', ADMIN: 'ops@tomato.demo' };
 export const DEMO_KITCHENS = { 'Pyaaz & Co.': 'restaurant@tomato.demo', 'Slow Oven': 'pizza@tomato.demo', 'Dosa Darshini': 'dosa@tomato.demo' };
+export const DEMO_RIDERS = { 'Arjun, close by': 'rider@tomato.demo', 'Kabir, 3 km away': 'rider2@tomato.demo' };
 export const DEMO_PASSWORD = 'tomato-demo';
 export const HOME = { CUSTOMER: '#/order', RESTAURANT: '#/kitchen', RIDER: '#/ride', ADMIN: '#/ops' };
 
@@ -50,7 +51,7 @@ export async function api(method, path, body, { token = session.get()?.token, he
 
 export async function login(email, password) {
   const s = await api('POST', '/api/auth/login', { email, password }, { token: null });
-  session.set(s);
+  session.set({ ...s, email });
   return s;
 }
 

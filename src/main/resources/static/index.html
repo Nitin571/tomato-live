@@ -3,23 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tomato Live</title>
-  <meta name="description" content="Food delivery with live rider tracking. Order, cook, ride and watch it happen.">
-  <meta name="theme-color" content="#fbf3e7">
+  <title>Tomato Live | Food delivery in Jaipur</title>
+  <meta name="description" content="Order from Jaipur kitchens and follow your rider on the map.">
+  <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=DM+Mono:wght@400;500&family=Instrument+Sans:wght@400..700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..900&display=swap">
   <link rel="stylesheet" href="/assets/leaflet/leaflet.css">
   <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="top">
-    <a class="brand" href="#/"><img src="/favicon.svg" alt="" width="30" height="30">Tomato Live</a>
+    <a class="brand" href="#/"><img src="/favicon.svg" alt="" width="32" height="32">Tomato Live</a>
+    <span class="place"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>Jaipur</span>
     <nav id="nav" aria-label="Main"></nav>
   </header>
   <main id="main" tabindex="-1"></main>
+  <footer class="foot"><div>
+    <a class="brand" href="#/"><img src="/favicon.svg" alt="" width="28" height="28">Tomato Live</a>
+    <nav aria-label="More"><a href="#/order">Order food</a><a href="#/login">Log in</a><a href="/docs">API docs</a><a href="https://github.com/Nitin571/tomato-live">Source code</a></nav>
+    <p>Tomato Live is a student project. The menus are samples, and payments are tests: no money is taken and no food is sent.</p>
+  </div></footer>
   <div id="toast" role="status" aria-live="polite"></div>
   <noscript>This page needs JavaScript. The API docs are at /docs.</noscript>
   <script src="/assets/leaflet/leaflet.js"></script>

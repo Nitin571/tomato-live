@@ -1,32 +1,40 @@
 import { $, api, busy, clock, DEMO, DEMO_PASSWORD, esc, HOME, LiveMap, login, minutes, money, path, sleep, toast, track } from './core.js';
+import { dish } from './food.js';
 
 const SEATS = [
-  ['CUSTOMER', 'Order', 'Pick a dish, pay, and follow it to your door.', 'Enter as customer'],
-  ['RESTAURANT', 'Cook', 'Accept tickets and call for a rider when it is hot.', 'Enter as restaurant'],
-  ['RIDER', 'Ride', 'Go online, take offers within 30 seconds, deliver.', 'Enter as rider'],
-  ['ADMIN', 'Run it', 'See demand, free riders and why orders run late.', 'Enter as ops'],
+  ['RESTAURANT', 'For restaurants', 'Accept orders, cook, and a rider is called the moment the food is ready.', 'Open the kitchen'],
+  ['RIDER', 'For riders', 'Go online when you like. The nearest orders come to you, with 30 seconds to say yes.', 'Start a shift'],
+  ['ADMIN', 'Operations', 'Demand, free riders, and the reason behind every late order.', 'Open the dashboard'],
 ];
+const COVER = { 'Dosa Darshini': 'Masala dosa', 'Pyaaz & Co.': 'Dal baati churma', 'Slow Oven': 'Margherita' };
 
 export function landing(main, config) {
+  main.className = 'home';
   main.innerHTML = `
-    <section class="hero">
-      <div>
-        <h1>Hot food, <em>on the move.</em></h1>
-        <p class="lead">The nearest free rider gets your order in seconds. You watch every turn until it reaches your door.</p>
-        <div class="row">
-          ${config.test_hooks ? '<button id="play">Watch a live delivery</button>' : ''}
-          <a class="btn quiet" href="#/order">Order food</a>
-        </div>
-      </div>
+    <section class="hero"><div>
+      <div><h1>Hungry? Jaipur is cooking.</h1>
+        <p class="lead">Kachori, dosa or a wood-fired pizza. Order in a minute and follow your rider all the way to the door.</p>
+        <div class="row"><a class="btn light" href="#/order">Order food</a>${config.test_hooks ? '<button class="ghost" id="see">See how delivery works</button>' : ''}</div></div>
+      <div class="spread">${['Margherita', 'Masala dosa', 'Dal baati churma', 'Tomato soup'].map(dish).join('')}</div>
+    </div></section>
+    <section class="band" id="near" hidden><h2>Kitchens near you</h2><div class="kitchens"></div></section>
+    <section class="band" id="live"><div class="page-head"><div><h2>Follow every turn</h2><p class="soft">We ask the nearest free rider first. From then on, the map moves when your rider moves.</p></div>
+        ${config.test_hooks ? '<button id="play">Watch a live delivery</button>' : ''}</div>
       <div class="stage">
         <div class="map" aria-label="Map of the delivery"></div>
-        <div class="receipt"><h3>Order ticket</h3><ol id="log" aria-live="polite"><li><time>--:--</time><span>Waiting for an order</span></li></ol></div>
+        <div class="receipt"><h3>Order updates</h3><ol id="log" aria-live="polite"><li><span>Press “Watch a live delivery” to send a sample order across the city.</span></li></ol></div>
         <div class="eta-chip" hidden><span>Arrives in</span><b id="eta"></b></div>
-      </div>
-    </section>
-    ${config.demo_accounts ? `<section aria-labelledby="seats"><h2 id="seats">Take a seat</h2>
-      <p class="soft">Open each one in its own tab and pass an order between them.</p>
-      <div class="seats">${SEATS.map(([role, title, text, cta]) => `<div class="seat"><h3>${title}</h3><p class="soft">${text}</p><button class="quiet" data-role="${role}">${cta}</button></div>`).join('')}</div></section>` : ''}`;
+      </div></section>
+    ${config.demo_accounts ? `<section class="band" aria-labelledby="seats"><h2 id="seats">Work with Tomato Live</h2>
+      <div class="seats">${SEATS.map(([role, title, text, cta]) => `<div class="seat"><h3>${title}</h3><p class="soft">${text}</p><button class="quiet" data-role="${role}">${cta}</button></div>`).join('')}</div>
+      <p class="soft small note">These open with a sample account. Use a separate tab for each one.</p></section>` : ''}`;
+
+  api('GET', '/api/restaurants', undefined, { token: null }).then(({ restaurants }) => {
+    if (!life.on || !restaurants.length) return;
+    $('.kitchens').innerHTML = restaurants.map(r => `<a class="kitchen" href="#/order"><span class="cover">${dish(COVER[r.name] ?? r.menu[0]?.name)}</span>
+      <b>${esc(r.name)}</b><span class="soft">${esc(r.cuisine)}</span><span class="soft small">Dishes from ${money(Math.min(...r.menu.map(d => d.price)))}</span></a>`).join('');
+    $('#near').hidden = false;
+  }).catch(() => {});
 
   const map = new LiveMap($('.stage .map'), [26.9124, 75.7873], 14);
   const life = { on: true, stop: [] };
@@ -35,6 +43,7 @@ export function landing(main, config) {
     location.hash = HOME[b.dataset.role];
   }));
   const play = $('#play');
+  if ($('#see')) $('#see').onclick = () => $('#live').scrollIntoView({ behavior: 'smooth' });
   if (play) play.onclick = async () => {
     play.disabled = true;
     play.textContent = 'Delivering…';
@@ -75,7 +84,7 @@ async function deliver(map, life) {
   map.pin('home', 'home', home, 'Customer');
   map.route([pos, shop, home]);
   map.fit([pos, shop, home], wide ? { paddingTopLeft: [50, 60], paddingBottomRight: [330, 60] } : { paddingTopLeft: [40, 80], paddingBottomRight: [40, 320] });
-  print(`Order placed, ${money(order.total)}`, `POST /api/orders`);
+  print('Order placed', `Masala dosa and filter coffee, ${money(order.total)}`);
 
   let last = '';
   life.stop.push(track(order.id, cast.customers[0].token, u => {
@@ -89,15 +98,15 @@ async function deliver(map, life) {
   await rider('POST', `${riderPath}/location`, pos);
   await sleep(900);
   await customer('POST', '/api/payments/mock/pay', { order_id: order.id });
-  print('Payment confirmed', 'signed webhook checked');
+  print('Payment confirmed');
   await sleep(900);
   await kitchen('POST', `/api/orders/${order.id}/status`, { status: 'ACCEPTED' });
-  print('Kitchen is cooking', 'status ACCEPTED');
+  print('The kitchen is cooking');
   await sleep(1800);
   await rider('POST', `${riderPath}/location`, pos);
   const readyAt = performance.now();
   await kitchen('POST', `/api/orders/${order.id}/status`, { status: 'READY' });
-  print('Food is ready', 'dispatch queue woken');
+  print('Food is ready', 'Looking for the nearest rider');
 
   let offer;
   for (let i = 0; !offer && i < 60; i++) {
@@ -115,9 +124,9 @@ async function deliver(map, life) {
   };
   await ride(shop, 7);
   await rider('POST', `/api/orders/${order.id}/status`, { status: 'PICKED_UP' });
-  print('Picked up', 'status PICKED_UP');
+  print('Picked up', 'On the way to the customer');
   await ride(home, 13);
   await rider('POST', `/api/orders/${order.id}/status`, { status: 'DELIVERED' });
   for (let i = 0; last !== 'DELIVERED' && i < 20; i++) await sleep(150);
-  print('Delivered. Enjoy!', "live stream closed");
+  print('Delivered. Enjoy!');
 }
