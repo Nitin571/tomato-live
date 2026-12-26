@@ -85,6 +85,20 @@ class OrderAndPaymentTest extends ApiTest {
     }
 
     @Test
+    void tooManyRequestsFromOneUserAreRefused() throws Exception {
+        World w = world(0, 2), other = world(0, 2);
+        String id = placeOrder(w);
+        Map<String, Object> question = Map.of("order_id", id, "message", "Where is my order?");
+        Res last = null;
+        for (int i = 0; i < 100 && (last == null || last.status() == 200); i++) last = post("/api/support/ask", w.customer().token(), question);
+        assertThat(last.status()).isEqualTo(429);
+        assertThat(last.body().at("/error/code").asText()).isEqualTo("RATE_LIMITED");
+        assertThat(get("/api/orders/" + id, w.customer().token()).status()).as("other pages still work").isEqualTo(200);
+        assertThat(post("/api/support/ask", other.customer().token(), Map.of("order_id", placeOrder(other), "message", "Where is my order?")).status())
+                .as("other users are not affected").isEqualTo(200);
+    }
+
+    @Test
     void illegalMovesAreRefused() throws Exception {
         World w = world(0, 2);
         String id = placeOrder(w);

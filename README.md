@@ -179,9 +179,9 @@ mvn verify
 
 In the 1 second test, 100 riders can carry only 200 orders at a time, so the rest had to wait for a free rider, some for about a minute.
 
-**Automated tests:** `mvn verify` runs 31 tests. Three check the architecture rules. The others use a real PostgreSQL or Redis or go over HTTP: many accepts at the same moment, late accepts, a rider who disappears, rider limits, repeated payments, tracking and support. GitHub runs them on every push.
+**Automated tests:** `mvn verify` runs 33 tests. Three check the architecture rules. The others use a real PostgreSQL or Redis or go over HTTP: many accepts at the same moment, late accepts, a rider who disappears, rider limits, repeated payments, surge, rate limiting, tracking and support. GitHub runs them on every push.
 
-**Live site**, 26 December 2026: 27 checks over the public API passed, covering login, orders, payment, dispatch, the 30 second timeout, tracking and support. A small run of 20 orders with 10 riders was fully delivered. Gemini answered real questions in English and Hindi with the correct status, and refused to call an order delivered when it was not. The 300-order load was **not** run there, because Vercel does not allow load tests without permission.
+**Live site**, 26 December 2026: 27 checks over the public API passed, covering login, orders, payment, dispatch, the 30 second timeout, tracking and support. A small run of 20 orders with 10 riders was fully delivered. Gemini answered real questions in English and Hindi with the correct status, and refused to call an order delivered when it was not. The three bonus features were checked there too: one rider carried two orders, 10 waiting orders for 8 free places were noticed as busy, and the 21st login try within a minute got `429`. The 300-order load was **not** run there, because Vercel does not allow load tests without permission.
 
 **Vercel freeze:** Vercel pauses the app when no request runs. In a simulated pause, an ignored offer still expired and the next rider was asked after 30.3 seconds.
 

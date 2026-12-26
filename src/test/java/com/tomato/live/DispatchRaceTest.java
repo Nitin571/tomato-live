@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.tomato.live.dispatch.DispatchService;
+import com.tomato.live.dispatch.SurgeService;
 import com.tomato.live.rider.LocationStore;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 class DispatchRaceTest extends ApiTest {
+    @Autowired SurgeService surge;
     @Autowired DispatchService dispatch;
     @Autowired StringRedisTemplate redis;
 
@@ -232,5 +234,18 @@ class DispatchRaceTest extends ApiTest {
         ping(busy, shop[0] + 0.005, shop[1]);                          // about 550 m away
         ping(idle, shop[0] + 0.003, shop[1]);                          // about 330 m away: nearer, but has no order here
         waitForOffer(busy, readyOrder(w));
+    }
+
+    @Test
+    void moreWaitingOrdersThanFreeRidersIsASurge() throws Exception {
+        redis.delete(List.of(LocationStore.GEO, LocationStore.SEEN, LocationStore.SEEDED));      // riders of earlier tests go home
+        World w = world(1, 1);
+        ping(w.riders().get(0), w.lat() + 1, w.lng());        // online with one free slot, but about 110 km away
+        List<String> waiting = new ArrayList<>();
+        for (int i = 0; i < 4; i++) waiting.add(readyOrder(w));
+        Thread.sleep(2100);                                   // the level is recalculated every 2 seconds
+        assertThat(surge.current().level()).isEqualTo(SurgeService.Level.SURGE);
+
+        for (String id : waiting) assertThat(status(id, w.restaurant(), "CANCELLED").status()).isEqualTo(200);
     }
 }
