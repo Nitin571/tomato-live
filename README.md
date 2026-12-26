@@ -2,11 +2,13 @@
 
 Food delivery with live tracking: take an order, find the nearest free rider in seconds, and watch the rider move on a map until the food arrives.
 
-**Live:** _add your Vercel link here_ · **API docs:** `/docs` · **How it works:** [ARCHITECTURE.md](ARCHITECTURE.md)
+**Live:** https://tomato-live-beta.vercel.app · **API docs:** [/docs](https://tomato-live-beta.vercel.app/docs) · **How it works:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
 **Built with:** Java 21, Spring Boot 3.5, PostgreSQL, Redis, Server-Sent Events, plain HTML/CSS/JavaScript
 
 ## Try it
+
+The free server sleeps when nobody uses it, so the first page can take about 15 seconds.
 
 Press **Watch a live delivery** on the home page. One full order runs through the real API while you watch.
 
@@ -54,11 +56,11 @@ All of them are in [.env.example](.env.example) with an explanation. Locally you
 
 Vercel runs the app from the `Dockerfile`. It has no database of its own, so Postgres and Redis come from two other free services.
 
-1. **[Neon](https://neon.com)**: create a project in **AWS US East 1 (N. Virginia)**. Turn *Connection pooling* off and copy the connection string.
-2. **[Upstash](https://upstash.com)**: create a Redis database in **us-east-1**. Copy the TCP address that starts with `rediss://`.
-3. **[Vercel](https://vercel.com)**: *Add New > Project*, choose this repository, and add the variables marked "Needed" in `.env.example`. Leave `PUBLIC_URL` for step 5.
-4. Press **Deploy**.
-5. Add `PUBLIC_URL` with the address Vercel gave you, then *Deployments > Redeploy*.
+1. **[Vercel](https://vercel.com/new)**: import this repository. `vercel.json` already sets the project type to *Container*.
+2. In the project, open **Storage** and add **Neon**: region Washington, D.C., Free plan, Auth off. Connect it to the project and leave the connection name empty. It adds `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
+3. In **Storage**, add **Upstash > Redis** with the same region and the Free plan. It adds `REDIS_URL`.
+4. In **Environment Variables**, add the other variables marked "Needed" in `.env.example`. `PUBLIC_URL` is the address under *Domains*, and Vercel only accepts it as type *Config*. Without `JWT_SECRET` the app does not start.
+5. **Deployments > Redeploy**. New settings only work after this.
 6. Open the link in a private window and press **Watch a live delivery**.
 
 Free limits to know: Vercel includes 4 hours of CPU time a month and Upstash 500,000 commands a month. Normal use fits. Run the load simulator locally, not against the live link: Vercel does not allow load tests without permission.
@@ -103,6 +105,7 @@ The full list with request bodies is at `/docs`.
 - `mvn verify` runs 23 tests over real HTTP with a real Postgres and Redis: races on one order, 10-way accepts, late accepts, rider capacity, webhook replay, tracking, support, and the job queue.
 - Simulator, on one server limited to 1 CPU: 300 orders in 60 seconds with 100 riders, all 300 delivered, 0 rule violations, 0 request errors. Half of the riders saw their offer within 0.6 seconds of the food being ready (they ask once a second).
 - A simulated Vercel freeze (the app is paused whenever no request runs): an ignored offer still expired and the next rider was asked at 30.3 seconds.
+- The live link, checked on 26 December 2026: 27 checks over the public API passed, covering login, orders, payment, dispatch, the 30 second timeout, tracking and support. The load simulator was not run there.
 
 ## AI usage log
 
