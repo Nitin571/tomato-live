@@ -70,7 +70,7 @@ The rules behind this, such as "only the worker may dispatch", are checked by [`
 
 The free server sleeps when nobody uses it, so the first page can take about 15 seconds.
 
-**Fastest way:** open the [live site](https://tomato-live-beta.vercel.app) and press **Watch a live delivery**. One full order runs through the real API while you watch.
+**Fastest way:** open the [live site](https://tomato-live-beta.vercel.app) and press **Watch a live delivery**. One full order runs through the real API while you watch. If the demo customer has a paid order on its way, that real order is shown there live by itself.
 
 **Play it yourself:** open these in separate tabs. Each tab keeps its own login. The password is always `tomato-demo`.
 
