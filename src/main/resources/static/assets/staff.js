@@ -38,11 +38,13 @@ export function kitchen(main, _, config) {
   return every(2500, load);
 }
 
+const metres = (a, b) => Math.hypot((a.lat - b.lat) * 111_320, (a.lng - b.lng) * 111_320 * Math.cos(a.lat * Math.PI / 180));
+
 export function rider(main, _, config) {
   const riders = config.demo_accounts ? Object.entries(DEMO_RIDERS) : [];
   const me = session.get(), base = `/api/riders/${me.id}`;
   let pos = JSON.parse(sessionStorage.getItem('pos') ?? 'null') ?? (me.email === 'rider2@tomato.demo' ? { lat: 26.9300, lng: 75.8080 } : { lat: 26.9095, lng: 75.7955 });
-  let online = sessionStorage.getItem('online') === '1', alive = true, riding = false, drawn = '';
+  let online = sessionStorage.getItem('online') === '1', alive = true, riding = false, drawn = '', ahead = [], pins = 0;
   main.innerHTML = `<div class="page-head"><div><h1>Your shift</h1><p class="soft">Go online to receive offers. You have 30 seconds to take each one, and can carry two orders.</p></div>
       <div class="row">${riders.length ? `<div class="chips" role="group" aria-label="Which rider">${riders.map(([name, email]) => `<button data-rider="${email}" aria-pressed="${email === me.email}">${name}</button>`).join('')}</div>` : ''}<label class="switch"><input type="checkbox" role="switch" ${online ? 'checked' : ''}><span id="state"></span></label></div></div>
     <div class="ride"><div class="map" aria-label="Map with your position"></div><div class="side-col" id="work"></div></div>`;
@@ -57,6 +59,7 @@ export function rider(main, _, config) {
   const ping = async () => {
     sessionStorage.setItem('pos', JSON.stringify(pos));
     map.pin('rider', 'rider', pos, 'You');
+    if (ahead.length) map.route([pos, ...ahead]);
     if (online) await api('POST', base + '/location', pos);
   };
   const setState = () => { $('#state').textContent = online ? 'Online' : 'Offline'; };
@@ -69,12 +72,31 @@ export function rider(main, _, config) {
   };
   setState();
 
+  /** The stops still to make, nearest first: all kitchens, then all customers. Orders with the same address share a stop. */
+  const plan = jobs => {
+    const stops = [];
+    let at = pos;
+    const visit = (orders, place, to) => {
+      const left = [];
+      for (const o of orders) {
+        const p = o[place], same = left.find(s => s.at.lat === p.lat && s.at.lng === p.lng);
+        if (same) same.orders.push(o); else left.push({ at: p, to, orders: [o] });
+      }
+      while (left.length) {
+        left.sort((a, b) => metres(at, a.at) - metres(at, b.at));
+        stops.push(left.shift());
+        at = stops.at(-1).at;
+      }
+    };
+    visit(jobs.filter(o => o.status === 'READY'), 'restaurant_location', 'PICKED_UP');
+    visit(jobs, 'drop', 'DELIVERED');
+    return stops;
+  };
   const rideTo = async to => {
+    if (riding) throw new Error('Finish this ride first.');
     if (!online) throw new Error('Go online first, so the customer can see you move.');
-    riding = true;
-    try {
-      for (const p of path(pos, to, 12)) { if (!alive) return; pos = p; await ping(); await sleep(1000); }
-    } finally { riding = false; }
+    riding = true;                                   // until the order is updated too, see the button below
+    for (const p of path(pos, to, 12)) { if (!alive) return; pos = p; await ping(); await sleep(1000); }
   };
 
   const refresh = async () => {
@@ -87,29 +109,39 @@ export function rider(main, _, config) {
     if (now === drawn) return;
     drawn = now;
     const details = await Promise.all(offers.map(o => api('GET', '/api/orders/' + o.order_id).catch(() => null)));
-    if (!alive) return;
-    const first = jobs[0] ?? details.find(Boolean);
-    map.pin('shop', 'shop-pin', first?.restaurant_location, 'Restaurant');
-    map.pin('home', 'home', first?.drop, 'Customer');
-    if (first) { map.route([pos, ...(first.status === 'PICKED_UP' ? [] : [first.restaurant_location]), first.drop]); map.fit([pos, first.restaurant_location, first.drop]); }
-    else map.route([]);
+    if (!alive || riding) return;
+    const stops = plan(jobs.length ? jobs : details.filter(Boolean).slice(0, 1));
+    for (let i = 0; i < Math.max(pins, stops.length); i++) {
+      const s = stops[i];
+      map.pin('stop' + i);                             // a stop can change from kitchen to customer, so draw it new
+      if (s) map.pin('stop' + i, s.to === 'PICKED_UP' ? 'shop-pin' : 'home', s.at, s.to === 'PICKED_UP' ? s.orders[0].restaurant_name : 'Customer');
+    }
+    pins = stops.length;
+    ahead = stops.map(s => s.at);
+    map.route(stops.length ? [pos, ...ahead] : []);
+    if (stops.length) map.fit([pos, ...ahead]);
+    // What can be done now: collect food that is ready, or deliver food that is on the bike.
+    const next = jobs.length ? stops.map(s => ({ ...s, orders: s.orders.filter(o => o.status === (s.to === 'PICKED_UP' ? 'READY' : 'PICKED_UP')) })).filter(s => s.orders.length) : [];
     $('#work').innerHTML = offers.map((o, i) => `<article class="offer"><h3>New offer: ${esc(details[i]?.restaurant_name ?? short(o.order_id))}</h3>
         <p>${Math.round(o.distance_m)} m to the kitchen</p><div class="bar"><i data-bar="${o.offer_id}"></i></div><span class="mono small" data-left="${o.offer_id}"></span>
         <div class="row"><button class="go" data-act="accept" data-offer="${o.offer_id}">Take it</button><button class="text" data-act="reject" data-offer="${o.offer_id}">Not this one</button></div></article>`).join('')
-      + jobs.map(o => `<article class="job"><h3>${esc(o.restaurant_name)} <span class="mono small soft">${short(o.id)}</span></h3><p class="soft">${o.items.map(i => `${i.qty} × ${esc(i.name)}`).join(', ')}</p>
-        ${o.status === 'READY' ? `<button data-ride="${o.id}" data-to="PICKED_UP">Ride to the kitchen and pick up</button>` : `<button class="go" data-ride="${o.id}" data-to="DELIVERED">Ride to the customer and deliver</button>`}</article>`).join('')
+      + next.map((s, i) => `<article class="job">${next.length > 1 ? `<span class="small soft">${i ? 'After that' : 'Go here first'}</span>` : ''}<h3>${s.to === 'PICKED_UP' ? 'Pick up at ' + esc(s.orders[0].restaurant_name) : 'Deliver to the customer'}</h3>
+        ${s.orders.map(o => `<p class="soft"><span class="mono small">${short(o.id)}</span> ${esc(o.restaurant_name)}: ${o.items.map(i => `${i.qty} × ${esc(i.name)}`).join(', ')}</p>`).join('')}
+        <button class="${s.to === 'PICKED_UP' ? '' : 'go'}" data-ride="${i}">${s.to === 'PICKED_UP' ? 'Ride to the kitchen and pick up' : 'Ride to the customer and deliver'}${s.orders.length > 1 ? ` ${s.orders.length} orders` : ''}</button></article>`).join('')
       || `<p class="empty">${online ? 'You are online. Offers will appear here.' : 'You are offline. Use the switch above to start.'}</p>`;
     offers.forEach(o => countdown($(`[data-bar="${o.offer_id}"]`), o));
     main.querySelectorAll('[data-offer]').forEach(b => b.onclick = () => busy(b, async () => { try { await api('POST', `${base}/offers/${b.dataset.offer}/${b.dataset.act}`); if (b.dataset.act === 'reject') toast('Passed to the next rider. If nobody else can take it, it comes back to you in about a minute.'); } finally { await refresh(); } }));
-    main.querySelectorAll('[data-ride]').forEach(b => b.onclick = () => busy(b, async () => {
-      const o = jobs.find(x => x.id === b.dataset.ride);
+    const rides = [...main.querySelectorAll('[data-ride]')];
+    rides.forEach(b => b.onclick = () => busy(b, async () => {
+      const s = next[b.dataset.ride];
+      rides.forEach(x => { x.disabled = true; });      // one bike, one ride at a time
       b.textContent = 'Riding…';
-      await rideTo(b.dataset.to === 'PICKED_UP' ? o.restaurant_location : o.drop);
+      ahead = [s.at, ...stops.filter(x => x.at !== s.at).map(x => x.at)];
+      await rideTo(s.at);
       if (!alive) return;
-      await move(o.id, b.dataset.to);
-      toast(b.dataset.to === 'PICKED_UP' ? 'Picked up' : 'Delivered. Nice work.');
-      await refresh();
-    }).finally(() => { drawn = ''; }));
+      for (const o of s.orders) await move(o.id, s.to);
+      toast(s.to === 'PICKED_UP' ? 'Picked up' : 'Delivered. Nice work.');
+    }).finally(() => { riding = false; drawn = ''; if (alive) refresh().catch(() => {}); }));
   };
   const countdown = (bar, o) => {
     const left = Math.max(0, (new Date(o.expires_at) - Date.now()) / 1000);

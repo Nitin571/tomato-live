@@ -25,7 +25,8 @@ function loginPage(main) {
       const s = await login(e.target.email.value.trim(), e.target.password.value);
       const next = wanted?.role === s.role ? wanted.hash : HOME[s.role];
       wanted = null;
-      location.hash = next;
+      if (location.hash === next) show();          // same address: the browser would not redraw by itself
+      else location.hash = next;
     });
   };
   return () => {};
@@ -44,8 +45,10 @@ async function show() {
       // On the demo server, opening a screen logs you in as its test user.
       const email = { CUSTOMER: 'customer', RESTAURANT: 'restaurant', RIDER: 'rider', ADMIN: 'ops' }[role] + '@tomato.demo';
       try {
-        if (!config.demo_accounts || session.get()) throw new Error('Log in to see this page.');
+        const s = session.get();
+        if (!config.demo_accounts || (s && !s.email?.endsWith('@tomato.demo'))) throw new Error('Log in to see this page.');
         await login(email, DEMO_PASSWORD);
+        ['online', 'pos', 'kitchen'].forEach(k => sessionStorage.removeItem(k));   // left over from the previous role
       } catch (e) {
         toast(session.get() ? `Log in as ${role.toLowerCase()} to see this page.` : e.message);
         wanted = { role, hash };
