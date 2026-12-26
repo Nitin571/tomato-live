@@ -76,6 +76,13 @@ class TrackingAndSupportTest extends ApiTest {
         Res notLate = post("/api/support/ask", t, Map.of("question", "why is it late?", "order_id", id));
         assertThat(notLate.body().get("answer").asText()).contains("not late");
 
+        Res details = post("/api/support/ask", t, Map.of("question", "what did I order, and can I cancel it?", "order_id", id));
+        assertThat(details.body().get("answer").asText()).contains("ACCEPTED").contains("You ordered").contains("still cancel");
+        assertThat(details.body().at("/tool_calls/1/tool").asText()).isEqualTo("get_order_details");
+        Res hello = post("/api/support/ask", t, Map.of("question", "hello", "order_id", id));
+        assertThat(hello.status()).isEqualTo(200);
+        assertThat(hello.body().get("status").isNull()).isTrue();
+
         // make the kitchen really slow: accepted 60 minutes ago, promised 30 minutes ago
         db.sql("UPDATE orders SET created_at = now() - interval '62 min', paid_at = now() - interval '61 min', accepted_at = now() - interval '60 min', promised_at = now() - interval '30 min' WHERE id = ?::uuid").param(id).update();
         Res late = post("/api/support/ask", t, Map.of("question", "why is it late?", "order_id", id));

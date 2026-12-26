@@ -23,8 +23,8 @@ class SupportController {
         this.support = support;
     }
 
-    @Operation(summary = "Ask \"where is my order?\" or \"why is it late?\"",
-            description = "Without order_id the customer's latest open order is used. tool_calls shows the data the answer is based on.")
+    @Operation(summary = "Ask \"where is my order?\", \"why is it late?\" or a general question",
+            description = "Without order_id the customer's latest open order is used. tool_calls shows the data the answer is based on. A general answer has no tool calls and no status.")
     @PostMapping("/api/support/ask")
     SupportService.Answer ask(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody Ask body) {
         return support.ask(Caller.of(jwt), body.question(), body.orderId());

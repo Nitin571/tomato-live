@@ -1,5 +1,8 @@
 package com.tomato.live.support;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tomato.live.auth.Caller;
 import com.tomato.live.auth.Role;
 import com.tomato.live.common.ApiException;
@@ -8,8 +11,10 @@ import com.tomato.live.ops.DelayService;
 import com.tomato.live.order.Order;
 import com.tomato.live.order.OrderRepository;
 import com.tomato.live.order.OrderService;
+import com.tomato.live.order.OrderStatus;
 import com.tomato.live.order.OrderView;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -20,16 +25,18 @@ import org.springframework.stereotype.Component;
  */
 @Component
 class SupportTools {
-    static final String STATUS = "get_order_status", DELAY = "get_delay_report";
+    static final String STATUS = "get_order_status", DELAY = "get_delay_report", DETAILS = "get_order_details";
 
     private final OrderService orders;
     private final OrderRepository repository;
     private final DelayService delays;
+    private final ObjectMapper json;
 
-    SupportTools(OrderService orders, OrderRepository repository, DelayService delays) {
+    SupportTools(OrderService orders, OrderRepository repository, DelayService delays, ObjectMapper json) {
         this.orders = orders;
         this.repository = repository;
         this.delays = delays;
+        this.json = json;
     }
 
     /** The order the question is about: the one named, else the customer's latest open order. */
@@ -60,9 +67,25 @@ class SupportTools {
                 out.put("main_reason", r.mainReason() == null ? null : r.mainReason().name());
                 out.put("reasons", r.findings().stream().map(DelayClassifier.Finding::explanation).toList());
             }
+            case DETAILS -> {
+                out.put("restaurant", o.restaurantName());
+                out.put("items", items(o));
+                out.put("total", o.total());
+                out.put("payment_status", o.paymentStatus());
+                out.put("customer_can_cancel", o.status().next().contains(OrderStatus.CANCELLED)
+                        && OrderStatus.roleMay(Role.CUSTOMER, o.status(), OrderStatus.CANCELLED));
+            }
             default -> throw new IllegalArgumentException("Unknown tool " + tool);
         }
         return out;
+    }
+
+    private List<Map<String, Object>> items(Order o) {
+        try {
+            return json.readValue(o.itemsJson(), new TypeReference<>() {});
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     static long minutes(long seconds) {

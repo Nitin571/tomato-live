@@ -39,7 +39,7 @@ Four kinds of people use it:
 | **M4** | Dispatch | The nearest free rider gets an offer for 30 seconds, then the next rider is asked. Never two riders for one order, never more than a rider's capacity | Done | [`dispatch`](src/main/java/com/tomato/live/dispatch) |
 | **M5** | Live tracking | The customer gets the status, rider position and a changing ETA over Server-Sent Events | Done | [`tracking`](src/main/java/com/tomato/live/tracking) |
 | **M6** | Payments | A mock provider sends a signed webhook. Forged and old ones are refused, a repeated one changes nothing, and a restaurant can accept only a paid order | Done, no real money moves | [`payment`](src/main/java/com/tomato/live/payment) |
-| **M7** | AI support | Answers "where is my order?" and "why is it late?" through two tools that read the real order. Late orders are sorted by reason for ops | Done. Google Gemini words the answers on the live site, see [AI support](#ai-support) | [`support`](src/main/java/com/tomato/live/support), [`ops`](src/main/java/com/tomato/live/ops) |
+| **M7** | AI support | Answers "where is my order?" and "why is it late?" first, and general questions too. Every fact about an order comes from tools that read the real order. Late orders are sorted by reason for ops | Done. Google Gemini words the answers on the live site, see [AI support](#ai-support) | [`support`](src/main/java/com/tomato/live/support), [`ops`](src/main/java/com/tomato/live/ops) |
 
 **Good to have and bonus**
 
@@ -131,12 +131,12 @@ Several copies of the app can run side by side, because they share the same queu
 
 ## AI support
 
-1. The customer asks a question, for example "Why is my order late?"
-2. Two tools read the real data: `get_order_status` and `get_delay_report`. They only show orders the caller is allowed to see.
-3. If `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` is set, Google Gemini or Claude calls these tools and writes the answer. The status and the minutes in its answer are then compared with the tool results.
+1. The customer asks a question. "Where is my order?" and "Why is it late?" come first. It also answers "What did I order?", "Can I cancel?" and general questions.
+2. Three tools read the real data: `get_order_status`, `get_delay_report` and `get_order_details`. They only show orders the caller is allowed to see.
+3. If `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` is set, Google Gemini or Claude calls these tools and writes the answer. The status, the minutes and the prices in its answer are then compared with the tool results. A general answer that used no tool must not say anything about the order, a time or a price.
 4. If they do not match, the AI cannot be reached, or no key is set, a fixed template writes the answer from the same facts.
 
-This check is there to stop an invented status from reaching the customer. `answered_by` in the response says who wrote it, and `tool_calls` shows the data behind it. The live site uses Gemini (`gemini-3.5-flash-lite`, free tier).
+This check is there to stop an invented status from reaching the customer. It looks at words and numbers, so a general answer can still contain an ordinary mistake. `answered_by` in the response says who wrote it, and `tool_calls` shows the data behind it. The live site uses Gemini (`gemini-3.5-flash-lite`, free tier).
 
 Delay reasons for ops come from fixed rules, not from AI: each step has a time limit, and the step that went furthest over it is the main reason.
 
@@ -181,7 +181,7 @@ mvn verify
 
 In the 1 second test, 100 riders can carry only 200 orders at a time, so the rest had to wait for a free rider, some for about a minute.
 
-**Automated tests:** `mvn verify` runs 33 tests. Three check the architecture rules. The others use a real PostgreSQL or Redis or go over HTTP: many accepts at the same moment, late accepts, a rider who disappears, rider limits, repeated payments, surge, rate limiting, tracking and support. GitHub runs them on every push.
+**Automated tests:** `mvn verify` runs 35 tests. Three check the architecture rules. The others use a real PostgreSQL or Redis or go over HTTP: many accepts at the same moment, late accepts, a rider who disappears, rider limits, repeated payments, surge, rate limiting, tracking and support. GitHub runs them on every push.
 
 **Live site**, 26 December 2026: 27 checks over the public API passed, covering login, orders, payment, dispatch, the 30 second timeout, tracking and support. A small run of 20 orders with 10 riders was fully delivered. Gemini answered real questions in English and Hindi with the correct status, and refused to call an order delivered when it was not. The three bonus features were checked there too: one rider carried two orders, 10 waiting orders for 8 free places were noticed as busy, and the 21st login try within a minute got `429`. The 300-order load was **not** run there, because Vercel does not allow load tests without permission.
 
@@ -200,7 +200,7 @@ In the 1 second test, 100 riders can carry only 200 orders at a time, so the res
 | `GET /api/riders/:id/offers` | rider | Open offers |
 | `POST /api/riders/:id/offers/:offerId/accept` | rider | Accept |
 | `POST /api/payments/webhook` | payment provider | Signed with `X-Signature: t=..,v1=..` |
-| `POST /api/support/ask` | customer | Tools: `get_order_status`, `get_delay_report` |
+| `POST /api/support/ask` | customer | Tools: `get_order_status`, `get_delay_report`, `get_order_details` |
 | `POST /api/eval/actors` | test hook | Only with `EVAL_HOOKS_ENABLED=true` |
 
 The full list with request bodies is at `/docs`.

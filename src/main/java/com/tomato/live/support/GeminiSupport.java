@@ -92,6 +92,7 @@ class GeminiSupport implements AiSupport {
         ArrayNode tools = body.putArray("tools");
         addTool(tools, SupportTools.STATUS, STATUS_HELP);
         addTool(tools, SupportTools.DELAY, DELAY_HELP);
+        addTool(tools, SupportTools.DETAILS, DETAILS_HELP);
         try {
             HttpResponse<String> res = http.send(HttpRequest.newBuilder(url).timeout(Duration.ofSeconds(15))
                     .header("Content-Type", "application/json").header("x-goog-api-key", key)

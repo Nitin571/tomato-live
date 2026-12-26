@@ -131,8 +131,8 @@ export function tracking(main, id) {
         <div class="side-col"><div class="big-eta"><span id="eta-label"></span><b id="eta"></b><span id="eta-at"></span></div>
           <div class="receipt"><h3>${esc(o.restaurant_name)}</h3><ul>${o.items.map(i => `<li><span>${i.qty} ×</span><span>${esc(i.name)}, ${money(i.qty * i.price)}</span></li>`).join('')}</ul><div class="sum"><span>Total</span><span>${money(o.total)}</span></div></div>
           <section class="chat" aria-label="Help"><h3>Help with this order</h3><div class="log" aria-live="polite"></div>
-            <div class="chips"><button data-q="Where is my order?">Where is it?</button><button data-q="Why is my order late?">Why is it late?</button></div>
-            <form><input name="q" aria-label="Your question" placeholder="Type a question" maxlength="1000" required><button>Ask</button></form></section></div></div>`;
+            <div class="chips"><button data-q="Where is my order?">Where is it?</button><button data-q="Why is my order late?">Why is it late?</button><button data-q="What did I order, and can I still cancel it?">Order details</button></div>
+            <form><input name="q" aria-label="Your question" placeholder="Ask anything" maxlength="1000" required><button>Ask</button></form></section></div></div>`;
     map = new LiveMap($('.map', main));
     map.pin('shop', 'shop-pin', o.restaurant_location, o.restaurant_name);
     map.pin('home', 'home', o.drop, 'You');

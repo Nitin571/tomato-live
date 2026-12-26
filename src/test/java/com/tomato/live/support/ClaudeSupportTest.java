@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.sun.net.httpserver.HttpServer;
 import com.tomato.live.config.TomatoProperties;
+import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,5 +53,24 @@ class ClaudeSupportTest {
         assertThat(SupportService.grounded("Your food is READY, 5 minutes left.", calls)).isFalse();
         assertThat(SupportService.grounded("It is on its way!", calls)).isFalse();
         assertThat(SupportService.grounded("Your food is READY.", List.of())).isFalse();
+    }
+
+    @Test
+    void inventedPricesAreCaught() {
+        var calls = List.of(new SupportService.ToolCall("get_order_details", Map.of("status", "READY", "total", new BigDecimal("190.00"),
+                "items", List.of(Map.of("name", "Podi idli", "qty", 2, "price", 95)))));
+        assertThat(SupportService.grounded("2 × Podi idli at ₹95 each, ₹190 in total. It is READY.", calls)).isTrue();
+        assertThat(SupportService.grounded("The total is ₹150 and it is READY.", calls)).isFalse();
+    }
+
+    @Test
+    void generalAnswersSayNothingAboutAnOrder() {
+        assertThat(SupportService.general("hello", "Hi! How can I help with your order today?")).isTrue();
+        assertThat(SupportService.general("What is a dosa?", "A thin, crisp pancake made from rice and lentils.")).isTrue();
+        assertThat(SupportService.general("hello", "Hi! Your order is almost there.")).isFalse();
+        assertThat(SupportService.general("where is my order?", "Very close!")).isFalse();
+        assertThat(SupportService.general("hello", "It was delivered.")).isFalse();
+        assertThat(SupportService.general("hello", "It takes 10 minutes.")).isFalse();
+        assertThat(SupportService.general("how much is a dosa?", "It costs ₹80.")).isFalse();
     }
 }

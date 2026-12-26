@@ -52,6 +52,7 @@ class ClaudeSupport implements AiSupport {
                 .outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.LOW).build())
                 .addTool(tool(SupportTools.STATUS, STATUS_HELP))
                 .addTool(tool(SupportTools.DELAY, DELAY_HELP))
+                .addTool(tool(SupportTools.DETAILS, DETAILS_HELP))
                 .addUserMessage("order_id: " + orderId + "\n\nCustomer's question:\n" + question)
                 .build();
 
