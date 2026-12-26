@@ -5,7 +5,8 @@ RUN mvn -q -B dependency:go-offline
 COPY src ./src
 RUN mvn -q -B -DskipTests package && java -Djarmode=tools -jar target/tomato-live.jar extract --destination app
 
-FROM eclipse-temurin:21-jre
+# Runs on 25: before Java 24, virtual threads that wait inside "synchronized" can block each other and freeze the server
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 COPY --from=build /src/app/ ./
 # Practice start: Java records the classes it loads, and the real start then reads them from this file. Needs no database.

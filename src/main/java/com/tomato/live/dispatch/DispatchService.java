@@ -96,7 +96,9 @@ public class DispatchService {
         Job job = db.sql("SELECT round, misses FROM dispatch_jobs WHERE order_id = ?").param(orderId).query(Job.class).optional().orElse(null);
         if (job == null) return;
 
-        Choice best = choose(order, job, level);
+        Choice best = choose(order, job, level, null);
+        // Nobody else can take it: better to ask someone who said no a while ago than to let the food go cold
+        if (best == null && offers.declinedBefore(orderId, props.askAgainAfter())) best = choose(order, job, level, props.askAgainAfter());
         if (best == null) {
             nobodyFree(order, job);
             return;
@@ -109,7 +111,7 @@ public class DispatchService {
     }
 
     /** Nearest rider with a free slot. The radius grows while an order keeps finding nobody. */
-    private Choice choose(Order order, Job job, SurgeService.Level level) {
+    private Choice choose(Order order, Job job, SurgeService.Level level, Duration askAgainAfter) {
         boolean busy = level != SurgeService.Level.NORMAL;
         double radius = Math.min(props.maxRadiusM(), props.radiusM() + props.radiusStepM() * (job.misses() + (busy ? 2 : 0)));
         double batchBonus = props.batchBonusM() * (busy ? 2 : 1);
@@ -117,7 +119,7 @@ public class DispatchService {
         for (int limit : new int[]{100, 5000}) {      // usually the 100 nearest are plenty
             List<Nearby> near = locations.nearest(order.restaurant(), radius, limit);
             if (near.isEmpty()) return null;
-            Map<UUID, Boolean> free = offers.free(near.stream().map(Nearby::riderId).toList(), order.id(), job.round()).stream()
+            Map<UUID, Boolean> free = offers.free(near.stream().map(Nearby::riderId).toList(), order.id(), job.round(), askAgainAfter).stream()
                     .collect(Collectors.toMap(OfferRepository.Free::riderId, OfferRepository.Free::batchable));
             Optional<Choice> best = near.stream().filter(n -> free.containsKey(n.riderId()))
                     // Lower score wins. A rider already collecting here for the same area counts as a bit nearer (batching).
@@ -168,6 +170,19 @@ public class DispatchService {
                 queue.runAgainIn(offer.orderId(), Duration.ZERO);
             }
             return new Rejected(offerId, offer.orderId(), "REJECTED");
+        });
+    }
+
+    /** The rider vanished before collecting the food: take the order back and let the worker find someone else. */
+    void replaceRider(UUID orderId, UUID riderId) {
+        tx.executeWithoutResult(s -> {
+            Order order = orders.lock(orderId).orElseThrow();
+            // Picked up, cancelled or already given to someone else in the meantime: leave it alone
+            if (order.status() != OrderStatus.READY || !riderId.equals(order.riderId())) return;
+            offers.takeBack(orderId, riderId);
+            orders.event(orderId, "RIDER_LOST", riderId, null);
+            queue.enqueue(orderId);
+            events.orderChanged(orderId);
         });
     }
 

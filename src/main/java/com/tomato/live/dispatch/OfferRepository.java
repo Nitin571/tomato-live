@@ -57,9 +57,10 @@ public class OfferRepository {
 
     /**
      * Of these riders, who has a free slot and has not already turned this order down?
-     * A rider who said no is never asked again; one who only missed the time limit may be asked again next round.
+     * One who missed the time limit may be asked again next round. One who said no is left out,
+     * unless askAgainAfter is given: then only a "no" newer than that counts.
      */
-    List<Free> free(List<UUID> riders, UUID orderId, int round) {
+    List<Free> free(List<UUID> riders, UUID orderId, int round, Duration askAgainAfter) {
         return db.sql("""
                         SELECT r.id AS rider_id, EXISTS (
                                  SELECT 1 FROM orders mine JOIN orders o ON o.id = :order
@@ -68,9 +69,17 @@ public class OfferRepository {
                         FROM riders r
                         WHERE r.id = ANY(:riders) AND r.active_load + r.reserved_load < r.capacity
                           AND NOT EXISTS (SELECT 1 FROM offers f WHERE f.order_id = :order AND f.rider_id = r.id
-                                          AND (f.status = 'REJECTED' OR (f.status = 'EXPIRED' AND f.round = :round)))""")
+                                          AND ((f.status = 'REJECTED' AND (:again::bigint IS NULL OR f.decided_at > clock_timestamp() - :again::bigint * interval '1 millisecond'))
+                                               OR (f.status = 'EXPIRED' AND f.round = :round)))""")
                 .param("riders", riders.toArray(UUID[]::new)).param("order", orderId).param("round", round)
+                .param("again", askAgainAfter == null ? null : askAgainAfter.toMillis(), java.sql.Types.BIGINT)
                 .query(Free.class).list();
+    }
+
+    /** Did someone say no to this order longer ago than this? */
+    boolean declinedBefore(UUID orderId, Duration ago) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM offers WHERE order_id = ? AND status = 'REJECTED' AND decided_at <= clock_timestamp() - ? * interval '1 millisecond')")
+                .params(orderId, ago.toMillis()).query(Boolean.class).single();
     }
 
     /** Takes one capacity slot, but only if one is free right now. The check and the change are a single step. */
@@ -95,6 +104,13 @@ public class OfferRepository {
         db.sql("UPDATE offers SET status = 'ACCEPTED', decided_at = clock_timestamp() WHERE id = ?").param(offer.id()).update();
         db.sql("UPDATE riders SET reserved_load = reserved_load - 1, active_load = active_load + 1 WHERE id = ?").param(offer.riderId()).update();
         db.sql("UPDATE orders SET rider_id = ?, assigned_at = clock_timestamp() WHERE id = ?").params(offer.riderId(), offer.orderId()).update();
+    }
+
+    /** Undoes an accept: the order has no rider again and the rider gets the slot back. */
+    void takeBack(UUID orderId, UUID riderId) {
+        db.sql("UPDATE offers SET status = 'CANCELLED' WHERE order_id = ? AND status = 'ACCEPTED'").param(orderId).update();
+        db.sql("UPDATE orders SET rider_id = NULL, assigned_at = NULL WHERE id = ?").param(orderId).update();
+        freeActiveSlot(riderId);
     }
 
     public void cancelPending(UUID orderId) {

@@ -33,13 +33,15 @@ class DemoData {
     @Transactional
     public void create() {
         if (!props.enabled()) return;
-        boolean done = db.sql("SELECT EXISTS (SELECT 1 FROM users WHERE email = 'ops@tomato.demo')").query(Boolean.class).single();
+        boolean done = db.sql("SELECT EXISTS (SELECT 1 FROM users WHERE email = 'rider2@tomato.demo')").query(Boolean.class).single();
         if (done) return;
         String hash = passwords.encode(props.password());
 
         user("CUSTOMER", "Meera", "customer@tomato.demo", hash).ifPresent(id ->
                 db.sql("INSERT INTO customers (id, lat, lng) VALUES (?, 26.9012, 75.8069)").param(id).update());
         user("RIDER", "Arjun", "rider@tomato.demo", hash).ifPresent(id ->
+                db.sql("INSERT INTO riders (id, capacity) VALUES (?, 2)").param(id).update());
+        user("RIDER", "Kabir", "rider2@tomato.demo", hash).ifPresent(id ->
                 db.sql("INSERT INTO riders (id, capacity) VALUES (?, 2)").param(id).update());
         restaurant("Pyaaz & Co.", "Rajasthani", "restaurant@tomato.demo", hash, 26.9157, 75.8010, List.of(
                 new Dish("Pyaaz kachori", "Flaky, onion-stuffed, with tamarind chutney", 60),

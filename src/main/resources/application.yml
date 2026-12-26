@@ -5,7 +5,7 @@ server:
 
 spring:
   application.name: tomato-live
-  threads.virtual.enabled: true          # cheap threads: thousands of open SSE streams are fine
+  threads.virtual.enabled: true          # cheap threads: thousands of open SSE streams are fine. Run on Java 24+, see Dockerfile
   lifecycle.timeout-per-shutdown-phase: 10s
   datasource:                            # DATABASE_URL (postgres://...) overrides these, see TomatoLiveApplication
     url: ${JDBC_DATABASE_URL:jdbc:postgresql://localhost:5432/tomato}
@@ -57,6 +57,8 @@ tomato:
     poll: 200ms
     retry-delay: 2s
     reoffer-delay: 5s
+    ask-again-after: 1m # a rider who said no is asked again after this, but only if nobody else can take the order
+    lost-after: 3m      # an offline rider keeps an accepted order this long, then another rider is asked
     radius-m: 5000
     radius-step-m: 2500
     max-radius-m: 15000

@@ -136,7 +136,7 @@ PLACED ──► ACCEPTED ──► READY ──► PICKED_UP ──► DELIVERE
 
 A rider accepting an offer does not change the status. The order stays `READY` and `rider_id` is filled in.
 
-## The three big questions
+## The big questions
 
 ### How is double assignment prevented?
 
@@ -148,7 +148,13 @@ A rider accepting an offer does not change the status. The order stays `READY` a
 
 They get `409 OFFER_EXPIRED`. The accept locks the order, *then* compares `expires_at` with the database clock. So the answer is right even if the worker has not cleaned up the offer yet, or the request waited for the lock while the time ran out.
 
-After 30 seconds the slot is given back and the next nearest rider is asked. When everyone nearby has been asked, a new round starts with those who only missed the time limit. A rider who declined is not asked again.
+After 30 seconds the slot is given back and the next nearest rider is asked. When everyone nearby has been asked, a new round starts with those who only missed the time limit. A rider who declined is asked again only if nobody else can take the order, and not before 1 minute has passed.
+
+### What if a rider accepts and then disappears?
+
+Every 5 seconds `LostRiders` looks for orders that are `READY`, were accepted more than 3 minutes ago, and whose rider is offline (no ping for 60 seconds). It locks the order, checks again that nothing changed, gives the rider's slot back, marks the old offer `CANCELLED` and puts the order in the queue. If the old rider returns, they get `403` when they try to pick it up.
+
+After `PICKED_UP` nothing is moved automatically, because the food is with the rider. Ops sees `RIDER_OFFLINE` and a person decides.
 
 ### How do location writes scale?
 
@@ -167,6 +173,7 @@ Beyond that: give each city its own Redis keys, then its own Redis server. "Near
 | **Every event carries the full state** | A missed event does no harm | Slightly bigger messages |
 | **Riders poll for offers** | The brief asks for `GET /offers`, and it is simple | Up to a second of delay, more requests |
 | **ETA from straight-line distance** × 1.3 at 20 km/h | Free, instant, no map service | Knows nothing about traffic or a second stop |
+| **Virtual threads, on Java 25** | Many open requests and streams stay cheap. Before Java 24, such threads could block each other, and a fresh server once stopped answering this way. Up to 200 normal threads on 1 CPU were tried, but the median wait for an offer went from 0.9 s to 8.2 s | The code is compiled for Java 21 and runs on 25, so the server and the build use different versions |
 | **Prices from the menu on the server** | A customer cannot choose their own price | Test restaurants have no menu, so there the request's price counts |
 | **Delay reasons by rules**, not AI | Same input, same answer, and it can be tested | New kinds of delay need new code |
 | **AI only words the answer** | Facts come from two tools with the caller's own rights. The answer is checked against them, and a template takes over if it does not match | Plainer answers sometimes |
@@ -190,6 +197,7 @@ Costs of this choice: the first visit after a quiet time waits for a cold start 
 
 ## Known limits
 
-- If a rider accepts and then disappears, the order is not moved to another rider automatically. Ops sees `RIDER_OFFLINE`, and the restaurant can cancel.
+- A rider who disappears after pickup is not replaced. Ops sees `RIDER_OFFLINE`.
+- On Vercel, the check for lost riders runs only while the app is awake.
 - Refunds are marked, not paid out.
 - The test hook and demo logins are public on purpose. Both must be off for real use.

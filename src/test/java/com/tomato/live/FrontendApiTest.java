@@ -42,6 +42,7 @@ class FrontendApiTest extends ApiTest {
         assertThat(orderIds(login("pizza"))).contains(orderId);
         assertThat(orderIds(login("dosa"))).doesNotContain(orderId);
         assertThat(orderIds(login("rider"))).doesNotContain(orderId);
+        assertThat(orderIds(login("rider2"))).doesNotContain(orderId);
         assertThat(orderIds(login("ops"))).contains(orderId);
         assertThat(call("GET", "/api/orders", null, null).status()).isEqualTo(401);
     }

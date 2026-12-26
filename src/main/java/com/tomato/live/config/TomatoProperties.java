@@ -18,7 +18,7 @@ public record TomatoProperties(
     public record Rider(Duration offlineAfter) {}
 
     public record Dispatch(Duration offerTtl, int workers, Duration poll, Duration retryDelay, Duration reofferDelay,
-                           double radiusM, double radiusStepM, double maxRadiusM, double batchBonusM) {}
+                           Duration lostAfter, Duration askAgainAfter, double radiusM, double radiusStepM, double maxRadiusM, double batchBonusM) {}
 
     public record RateLimit(boolean enabled, int per10s, int loginPerMinute, int supportPerMinute) {}
 

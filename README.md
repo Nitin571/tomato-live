@@ -50,7 +50,8 @@ Four kinds of people use it:
 | **Bonus** | Batching | Two orders from one restaurant to the same area can share a rider | Done | [`dispatch`](src/main/java/com/tomato/live/dispatch) |
 | **Bonus** | Surge | When orders outnumber free riders, the search starts wider and sharing is favoured more | Done | [`SurgeService`](src/main/java/com/tomato/live/dispatch/SurgeService.java) |
 | **Bonus** | Rate limiting | Too many requests from one user get `429` | Done | [`RateLimitFilter`](src/main/java/com/tomato/live/auth/RateLimitFilter.java) |
-| **Extra** | Web pages | One page for each role | Done | [`static`](src/main/resources/static) |
+| **Extra** | Replace a rider who disappears | If a rider accepts, goes offline and has not collected the food 3 minutes after accepting, the next rider is asked | Done | [`LostRiders`](src/main/java/com/tomato/live/dispatch/LostRiders.java) |
+| **Extra** | Web pages | One page for each role. The menu has search, a kitchen filter and + / − buttons | Done | [`static`](src/main/resources/static) |
 
 What is not done is listed under [Known limits](#known-limits).
 
@@ -77,13 +78,15 @@ The free server sleeps when nobody uses it, so the first page can take about 15 
 |---|---|---|
 | Customer | [`/#/order`](https://tomato-live-beta.vercel.app/#/order) | `customer@tomato.demo` |
 | Restaurant | [`/#/kitchen`](https://tomato-live-beta.vercel.app/#/kitchen) | `restaurant@tomato.demo`, `pizza@tomato.demo` or `dosa@tomato.demo` |
-| Rider | [`/#/ride`](https://tomato-live-beta.vercel.app/#/ride) | `rider@tomato.demo` |
+| Rider | [`/#/ride`](https://tomato-live-beta.vercel.app/#/ride) | `rider@tomato.demo` (Arjun, close by) or `rider2@tomato.demo` (Kabir, 3 km away) |
 | Ops | [`/#/ops`](https://tomato-live-beta.vercel.app/#/ops) | `ops@tomato.demo` |
 
 1. **Customer:** add a dish, place the order, press Pay.
 2. **Restaurant:** choose the same kitchen, accept, then press *Food is ready*.
 3. **Rider:** go online, take the offer, ride to the kitchen, ride to the customer.
 4. Watch the customer tab while the rider moves.
+
+**See an order move to the next rider:** open the rider page in two tabs, choose Arjun in one and Kabir in the other, and put both online. When Arjun presses *Not this one*, or lets the 30 seconds run out, Kabir gets the offer. If nobody else can take it, Arjun is asked again after a minute.
 
 ## How it works
 
@@ -119,6 +122,7 @@ Orders never go straight to riders. They wait in a queue, and a few workers take
 | A rider accepts after 30 seconds | The time is checked again after the lock. They get `409 OFFER_EXPIRED` | [`DispatchService`](src/main/java/com/tomato/live/dispatch/DispatchService.java) |
 | The Java code has a bug | Database rules still refuse a second rider or an overloaded one | [`V1__init.sql`](src/main/resources/db/migration/V1__init.sql) |
 | Many location updates | They go only to Redis, never to PostgreSQL | [`LocationStore`](src/main/java/com/tomato/live/rider/LocationStore.java) |
+| A rider accepts and then disappears | The order goes back into the queue, as long as the food is still in the kitchen | [`LostRiders`](src/main/java/com/tomato/live/dispatch/LostRiders.java) |
 | All riders are full | The order waits in the queue and is tried again every 2 seconds | [`DispatchService`](src/main/java/com/tomato/live/dispatch/DispatchService.java) |
 
 Several copies of the app can run side by side, because they share the same queue. [ARCHITECTURE.md](ARCHITECTURE.md) explains each decision and what it costs.
@@ -175,7 +179,7 @@ mvn verify
 
 In the 1 second test, 100 riders can carry only 200 orders at a time, so the rest had to wait for a free rider, some for about a minute.
 
-**Automated tests:** `mvn verify` runs 29 tests. Three check the architecture rules. The others use a real PostgreSQL or Redis or go over HTTP: many accepts at the same moment, late accepts, rider limits, repeated payments, tracking and support. GitHub runs them on every push.
+**Automated tests:** `mvn verify` runs 31 tests. Three check the architecture rules. The others use a real PostgreSQL or Redis or go over HTTP: many accepts at the same moment, late accepts, a rider who disappears, rider limits, repeated payments, tracking and support. GitHub runs them on every push.
 
 **Live site**, 26 December 2026: 27 checks over the public API passed, covering login, orders, payment, dispatch, the 30 second timeout, tracking and support. A small run of 20 orders with 10 riders was fully delivered. Gemini answered real questions in English and Hindi with the correct status, and refused to call an order delivered when it was not. The 300-order load was **not** run there, because Vercel does not allow load tests without permission.
 
@@ -253,7 +257,8 @@ Free limits to know: Vercel includes 4 hours of CPU time a month and Upstash 500
 
 ## Known limits
 
-- **A rider who accepts and then disappears** is not replaced automatically. Ops sees `RIDER_OFFLINE`, and the restaurant can cancel.
+- **A rider who disappears after collecting the food** is not replaced, because the food is with them. Ops sees `RIDER_OFFLINE`.
+- **On Vercel, a rider who disappears before collecting** is replaced only while the app is awake, for example while the customer has the tracking page open. When it sleeps, this waits for the next visit.
 - **Payments are simulated.** The signed messages are real, but no money moves. Refunds are only marked `REFUND_PENDING`.
 - **Support answers use a template** when no AI key is set, or when the free Gemini limit is reached. The Claude version was tested only against a fake Claude server.
 - **Questions and order details go to Google** when Gemini answers. On the free tier Google may use them to improve its products, so real customers would need the paid tier.
@@ -276,4 +281,5 @@ Problems found by testing AI-written code, and fixed:
 - **The dispatch queue could take more jobs than it asked for.** Postgres sometimes ran the inner query once per row (asked for 2, got 21), and the worker stopped. A repeated load run found it. Now fixed, with a test that recreates it.
 - **Offers froze on Vercel.** When no request was running, the 30 second timeout did not happen. Found by pausing the app the way Vercel does.
 - **One rider lookup used hundreds of Redis commands.** Now four, so it fits the free plan.
+- **A freshly started server once stopped answering** when many first requests arrived at the same moment. Its virtual threads were blocking each other, a known weakness of Java before 24. The first fix, normal threads, made offers about 9 times slower under load, so the server now runs on Java 25 instead, where this is solved. The freeze happened once and could not be repeated on purpose, so the diagnosis rests on what the stuck threads showed.
 - **A race test could hide its own failure** because it checked inside a background thread. Rewritten.

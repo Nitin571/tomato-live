@@ -139,6 +139,23 @@ class DispatchRaceTest extends ApiTest {
     }
 
     @Test
+    void aRiderWhoSaidNoIsAskedAgainWhenNobodyElseCanTakeIt() throws Exception {
+        World w = world(1, 1);
+        Actor only = w.riders().get(0);
+        ping(only, w.lat(), w.lng());
+        String id = readyOrder(w);
+        String first = waitForOffer(only, id);
+        assertThat(post("/api/riders/" + only.id() + "/offers/" + first + "/reject", only.token(), null).status()).isEqualTo(200);
+        Thread.sleep(700);
+        assertThat(get("/api/riders/" + only.id() + "/offers", only.token()).body().toString()).as("not asked again at once").doesNotContain(id);
+
+        String second = waitForOffer(only, id);
+        assertThat(second).isNotEqualTo(first);
+        assertThat(accept(only, second).status()).isEqualTo(200);
+        assertThat(status(id, only, "PICKED_UP").status()).isEqualTo(200);
+    }
+
+    @Test
     void rejectMovesOnAtOnceAndCancelClosesTheOffer() throws Exception {
         World w = world(2, 1);
         Actor a = w.riders().get(0), b = w.riders().get(1);
@@ -151,6 +168,38 @@ class DispatchRaceTest extends ApiTest {
         assertThat(status(id, w.restaurant(), "CANCELLED").status()).isEqualTo(200);
         assertThat(accept(b, next).status()).isEqualTo(409);
         assertThat(get("/api/riders/" + b.id(), b.token()).body().get("reserved_load").asInt()).isZero();
+    }
+
+    @Test
+    void aRiderWhoVanishesAfterAcceptingIsReplaced() throws Exception {
+        World w = world(2, 1);
+        Actor gone = w.riders().get(0), next = w.riders().get(1);
+        ping(gone, w.lat(), w.lng());
+        ping(next, w.lat() + 0.02, w.lng());
+        String id = readyOrder(w);
+        assertThat(accept(gone, waitForOffer(gone, id)).status()).isEqualTo(200);
+        Thread.sleep(1600);
+        assertThat(riderOf(id, w)).as("an online rider keeps the order").isEqualTo(gone.id());
+
+        silence(gone);
+        String offer = waitForOffer(next, id);
+        assertThat(accept(next, offer).status()).isEqualTo(200);
+        assertThat(riderOf(id, w)).isEqualTo(next.id());
+        assertThat(status(id, gone, "PICKED_UP").status()).as("no longer his order").isEqualTo(403);
+        assertThat(get("/api/riders/" + gone.id(), gone.token()).body().get("active_load").asInt()).as("slot given back").isZero();
+
+        assertThat(status(id, next, "PICKED_UP").status()).isEqualTo(200);
+        silence(next);
+        Thread.sleep(1600);
+        assertThat(riderOf(id, w)).as("picked-up food stays with its rider").isEqualTo(next.id());
+    }
+
+    private String riderOf(String order, World w) throws Exception {
+        return get("/api/orders/" + order, w.customer().token()).body().get("rider_id").asText();
+    }
+
+    private void silence(Actor rider) {
+        redis.opsForZSet().add(LocationStore.SEEN, rider.id(), System.currentTimeMillis() - 61_000);
     }
 
     @Test
