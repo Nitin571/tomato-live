@@ -51,7 +51,7 @@ Four kinds of people use it:
 | **Bonus** | Surge | When orders outnumber free riders, the search starts wider and sharing is favoured more | Done | [`SurgeService`](src/main/java/com/tomato/live/dispatch/SurgeService.java) |
 | **Bonus** | Rate limiting | Too many requests from one user get `429` | Done | [`RateLimitFilter`](src/main/java/com/tomato/live/auth/RateLimitFilter.java) |
 | **Extra** | Replace a rider who disappears | If a rider accepts, goes offline and has not collected the food 3 minutes after accepting, the next rider is asked | Done | [`LostRiders`](src/main/java/com/tomato/live/dispatch/LostRiders.java) |
-| **Extra** | Web pages | One page for each role. The menu has search, a kitchen filter and + / − buttons | Done | [`static`](src/main/resources/static) |
+| **Extra** | Web pages | One page for each role, with a bar to switch between them. Login is optional, and customers can sign up. The menu has search, a kitchen filter and + / − buttons | Done | [`static`](src/main/resources/static) |
 
 What is not done is listed under [Known limits](#known-limits).
 
@@ -74,7 +74,7 @@ The free server sleeps when nobody uses it, so the first page can take about 15 
 
 **No login needed:** press **Order food**. The bar at the top (Customer, Restaurant, Rider, Operations) switches the role in one click, so one tab is enough for a whole order. Every page still uses a real login behind the scenes, with these sample accounts. The API always needs a token.
 
-**With your own account (optional):** press **Log in**, then **Create an account**. To log in by hand as a sample user, use an email below with the password `tomato-demo`.
+**With your own account (optional):** press **Log in**, then **Create an account**. The login page also lists the sample logins with a button for each role. To type one yourself, use an email below with the password `tomato-demo`.
 
 | Role | Page | Email |
 |---|---|---|
@@ -183,7 +183,7 @@ In the 1 second test, 100 riders can carry only 200 orders at a time, so the res
 
 **Automated tests:** `mvn verify` runs 35 tests. Three check the architecture rules. The others use a real PostgreSQL or Redis or go over HTTP: many accepts at the same moment, late accepts, a rider who disappears, rider limits, repeated payments, surge, rate limiting, tracking and support. GitHub runs them on every push.
 
-**Live site**, 26 December 2026: 27 checks over the public API passed, covering login, orders, payment, dispatch, the 30 second timeout, tracking and support. A small run of 20 orders with 10 riders was fully delivered. Gemini answered real questions in English and Hindi with the correct status, and refused to call an order delivered when it was not. The three bonus features were checked there too: one rider carried two orders, 10 waiting orders for 8 free places were noticed as busy, and the 21st login try within a minute got `429`. The 300-order load was **not** run there, because Vercel does not allow load tests without permission.
+**Live site**, 26 and 27 December 2026: 27 checks over the public API passed, covering login, orders, payment, dispatch, the 30 second timeout, tracking and support. A small run of 20 orders with 10 riders was fully delivered. Gemini answered real questions in English and Hindi with the correct status, and refused to call an order delivered when it was not. The three bonus features were checked there too: one rider carried two orders, 10 waiting orders for 8 free places were noticed as busy, and the 21st login try within a minute got `429`. The 300-order load was **not** run there, because Vercel does not allow load tests without permission.
 
 **Vercel freeze:** Vercel pauses the app when no request runs. In a simulated pause, an ignored offer still expired and the next rider was asked after 30.3 seconds.
 
@@ -265,6 +265,7 @@ Free limits to know: Vercel includes 4 hours of CPU time a month and Upstash 500
 - **Support answers use a template** when no AI key is set, or when the free Gemini limit is reached. The Claude version was tested only against a fake Claude server.
 - **Questions and order details go to Google** when Gemini answers. On the free tier Google may use them to improve its products, so real customers would need the paid tier.
 - **Arrival times** use straight-line distance and know nothing about traffic.
+- **Sign-up** does not check that an email address is real, and there is no "forgot password". The website signs up customers only; restaurants and riders can register through the API.
 - **The demo logins and the test hook are public on purpose.** Turn both off for real use.
 
 ## AI usage log

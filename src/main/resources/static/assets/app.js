@@ -30,10 +30,20 @@ function roleBar() {
 const isDemo = s => !!s?.email?.endsWith('@tomato.demo');
 const optional = () => config.demo_accounts ? '<p class="soft">An account is optional here. <a href="#/order">Continue without one</a></p>' : '';
 
+/** The sample accounts, as in the README. The button types the login for you. */
+const samples = () => !config.demo_accounts ? '' : `<section class="samples"><h2>Sample logins</h2><p class="soft">The password is always <span class="mono">${DEMO_PASSWORD}</span></p>
+    <ul>${Object.entries(DEMO).map(([role, email]) => `<li><span><b>${DEMO_NAME[role]}</b><span class="mono">${email}</span></span><button class="quiet" data-sample="${email}" aria-label="Log in as ${DEMO_NAME[role]}">Log in</button></li>`).join('')}</ul></section>`;
+
 function loginPage(main) {
   main.innerHTML = `<div class="login"><h1>Log in</h1>
     <form><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button>Log in</button></form>
-    <p>New here? <a href="#/signup">Create an account</a></p>${optional()}</div>`;
+    <p>New here? <a href="#/signup">Create an account</a></p>${samples()}${optional()}</div>`;
+  main.querySelectorAll('[data-sample]').forEach(b => b.onclick = () => {
+    const f = $('form', main);
+    f.email.value = b.dataset.sample;
+    f.password.value = DEMO_PASSWORD;
+    f.requestSubmit();
+  });
   $('form', main).onsubmit = e => {
     e.preventDefault();
     busy($('button', e.target), async () => { await login(e.target.email.value.trim(), e.target.password.value); enter(); });

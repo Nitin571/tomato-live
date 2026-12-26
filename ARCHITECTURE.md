@@ -176,7 +176,7 @@ Beyond that: give each city its own Redis keys, then its own Redis server. "Near
 | **Virtual threads, on Java 25** | Many open requests and streams stay cheap. Before Java 24, such threads could block each other, and a fresh server once stopped answering this way. Up to 200 normal threads on 1 CPU were tried, but the median wait for an offer went from 0.9 s to 8.2 s | The code is compiled for Java 21 and runs on 25, so the server and the build use different versions |
 | **Prices from the menu on the server** | A customer cannot choose their own price | Test restaurants have no menu, so there the request's price counts |
 | **Delay reasons by rules**, not AI | Same input, same answer, and it can be tested | New kinds of delay need new code |
-| **AI only words the answer** | Facts come from two tools with the caller's own rights. The answer is checked against them, and a template takes over if it does not match | Plainer answers sometimes |
+| **AI only words the answer** | Facts about an order come from three tools with the caller's own rights. The answer is checked against them, and a template takes over if it does not match | Plainer answers sometimes |
 | **Frontend without a framework** | No build step, served by the same app, one link | More hand-written code if it grows |
 
 **Idempotent orders:** `UNIQUE (customer_id, idempotency_key)`. First request `201`, same key again `200` with the same order, same key with a different body `409`.
