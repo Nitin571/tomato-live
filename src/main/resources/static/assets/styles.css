@@ -125,6 +125,10 @@ label { display: grid; gap: .3rem; font-weight: 600; font-size: .9rem; }
   .dish { grid-template-columns: 84px minmax(0, 1fr) auto; gap: 0 .8rem; } .steps { gap: .3rem; } .steps li { font-size: .76rem; } .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bars div { grid-template-columns: 1fr 2rem; } .bars span:first-child { grid-column: 1 / 3; } .foot nav { margin-left: 0; }
 }
+/* From tablet size up, the Add button sits next to the price, so the name and the description get the full width. */
+@media (min-width: 721px) { .dish { grid-template-columns: 104px minmax(0, 1fr); } .dish > div, .pick { grid-area: 1 / 2; } .pick { place-self: end; } .dish > div { align-self: end; } .price { display: flex; align-items: center; min-height: 44px; } .dish p { margin-bottom: .3rem; } }
+.btn:has(.wide) { gap: .3rem; }
+.tag { white-space: nowrap; }
 @media (max-width: 400px) { .place { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
 #live { scroll-margin-top: 68px; }

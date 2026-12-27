@@ -16,7 +16,7 @@ let leave = () => {}, wanted = null, config = {};
 function nav() {
   const s = session.get();
   const name = s?.name ?? '';
-  $('#nav').innerHTML = `${name ? `<span class="who" title="${esc(name)}">${s.role === 'RESTAURANT' ? esc(name) : `Hi, ${esc(name.split(' ')[0])}`}</span>` : ''}${s ? `<a href="${HOME[s.role]}">${NAME[s.role]}</a>` : ''}${s && !isDemo(s) ? '<button class="text" id="out">Log out</button>' : `${s ? '' : '<a class="wide" href="#/order">Order food</a>'}<a class="btn" href="#/login">Log in</a>`}`;
+  $('#nav').innerHTML = `${name ? `<span class="who" title="${esc(name)}">${s.role === 'RESTAURANT' ? esc(name) : `Hi, ${esc(name.split(' ')[0])}`}</span>` : ''}${s ? `<a href="${HOME[s.role]}">${NAME[s.role]}</a>` : ''}${s && !isDemo(s) ? '<button class="text" id="out">Log out</button>' : `${s ? '' : '<a class="wide" href="#/order">Order food</a>'}<a class="btn" href="#/login"${s ? ' aria-label="Switch account">Switch <span class="wide">account</span>' : '>Log in'}</a>`}`;
   if ($('#out')) $('#out').onclick = () => { session.clear(); location.hash = '#/'; nav(); };
   roleBar();
 }

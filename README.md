@@ -74,7 +74,7 @@ The free server sleeps when nobody uses it, so the first page can take about 15 
 
 **No login needed:** press **Order food**. The bar at the top (Customer, Restaurant, Rider, Operations) switches the role in one click, so one tab is enough for a whole order. Every page still uses a real login behind the scenes, with these sample accounts. The API always needs a token.
 
-**With your own account (optional):** press **Log in**, then **Create an account**. The login page also lists the sample logins with a button for each role. To type one yourself, use an email below with the password `tomato-demo`.
+**With your own account (optional):** press **Log in** (it says **Switch account** while you use a sample account), then **Create an account**. The login page also lists the sample logins with a button for each role. To type one yourself, use an email below with the password `tomato-demo`.
 
 | Role | Page | Email |
 |---|---|---|

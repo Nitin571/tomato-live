@@ -37,6 +37,8 @@ export function kitchen(main, _, config) {
   return every(2500, load);
 }
 
+/** 264 becomes "4 h 24 min". */
+const duration = min => min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
 const metres = (a, b) => Math.hypot((a.lat - b.lat) * 111_320, (a.lng - b.lng) * 111_320 * Math.cos(a.lat * Math.PI / 180));
 
 /** Riders on duty in this tab: position, login and the online switch of each one. Logging out ends every shift. */
@@ -212,6 +214,6 @@ export function ops(main) {
     $('#body').innerHTML = `<div class="figures">${[[level, 'demand'], [s.online_riders, 'riders online'], [s.free_slots, 'free delivery slots'], [s.waiting_orders, 'orders without a rider'], [d.late, 'orders running late']].map(([n, t]) => `<div><b>${n}</b><span class="soft">${t}</span></div>`).join('')}</div>
       <h2>Why orders slow down</h2>${reasons.length ? `<div class="bars">${reasons.map(([r, n]) => `<div><span>${REASON[r] ?? esc(r)}</span><i style="width:${n / max * 100}%"></i><span class="mono">${n}</span></div>`).join('')}</div>
       <h2>Orders to look at</h2><div class="scroll"><table><thead><tr><th>Order</th><th>Restaurant</th><th>Status</th><th>Late by</th><th>What happened</th></tr></thead><tbody>
-      ${d.orders.slice(0, 30).map(o => `<tr><td class="mono">${short(o.order_id)}</td><td>${esc(o.restaurant)}</td><td><span class="tag ${o.status}">${LABEL[o.status]}</span></td><td>${o.delay.late ? `<span class="tag late">${minutes(o.delay.late_by_seconds)} min</span>` : 'On time'}</td><td>${esc(o.delay.findings.map(f => f.explanation).join('; '))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">Nothing is running slow.</p>'}`;
+      ${d.orders.slice(0, 30).map(o => `<tr><td class="mono">${short(o.order_id)}</td><td>${esc(o.restaurant)}</td><td><span class="tag ${o.status}">${LABEL[o.status]}</span></td><td>${o.delay.late ? `<span class="tag late">${duration(minutes(o.delay.late_by_seconds))}</span>` : 'On time'}</td><td>${esc(o.delay.findings.map(f => f.explanation).join('; '))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">Nothing is running slow.</p>'}`;
   });
 }
