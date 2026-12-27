@@ -54,6 +54,32 @@ class OrderAndPaymentTest extends ApiTest {
     }
 
     @Test
+    void valuesTheDatabaseCannotStoreAreBadInputNotAServerError() throws Exception {
+        World w = world(0, 2);
+        String t = w.customer().token(), id = placeOrder(w);
+        Res name = post("/api/orders", t, Map.of("restaurant_id", w.restaurant().id(), "items",
+                List.of(Map.of("name", "a\u0000b", "qty", 1, "price", 5))), "Idempotency-Key", "zero");
+        assertThat(name.status()).as("zero byte in a name").isEqualTo(400);
+        assertThat(name.body().at("/error/code").asText()).isEqualTo("VALIDATION_ERROR");
+        assertThat(post("/api/auth/login", null, Map.of("email", "a\u0000@test.dev", "password", "password1")).status()).as("zero byte in an email").isEqualTo(400);
+        assertThat(webhook(event("evt_huge" + id, id, 1e20), SECRET, now()).status()).as("huge amount").isEqualTo(400);
+    }
+
+    @Test
+    void anItemMayBeSentWithOnlyAnIdButARealNameWins() throws Exception {
+        World w = world(0, 2);
+        for (String field : List.of("id", "item_id", "menuItemId", "product_id", "sku")) {
+            Res r = post("/api/orders", w.customer().token(), Map.of("restaurant_id", w.restaurant().id(), "items",
+                    List.of(Map.of(field, "x1", "quantity", 2, "price", 5))), "Idempotency-Key", field);
+            assertThat(r.status()).as(field).isEqualTo(201);
+            assertThat(r.body().at("/items/0/name").asText()).as(field).isEqualTo("x1");
+        }
+        Res both = post("/api/orders", w.customer().token(), "{\"restaurant_id\":\"" + w.restaurant().id()
+                + "\",\"items\":[{\"name\":\"Burger\",\"id\":\"x1\",\"qty\":1,\"price\":5}]}", "Idempotency-Key", "both");
+        assertThat(both.body().at("/items/0/name").asText()).isEqualTo("Burger");
+    }
+
+    @Test
     void rolesAndOwnership() throws Exception {
         World w = world(1, 2), other = world(0, 2);
         String id = placeOrder(w);

@@ -1,8 +1,10 @@
 package com.tomato.live.common;
 
+import java.sql.SQLException;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -52,6 +54,14 @@ class ErrorHandler {
     @ExceptionHandler
     ResponseEntity<ErrorBody> denied(AccessDeniedException e) {
         return body(HttpStatus.FORBIDDEN, "FORBIDDEN", "Your role cannot do this", List.of());
+    }
+
+    /** Postgres error codes starting with 22 mean "this value cannot be stored": a zero byte in a text, a number that is too big. */
+    @ExceptionHandler
+    ResponseEntity<ErrorBody> database(DataAccessException e) {
+        if (e.getRootCause() instanceof SQLException sql && sql.getSQLState() != null && sql.getSQLState().startsWith("22"))
+            return body(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "A value contains characters or a size that cannot be stored", List.of());
+        return other(e);
     }
 
     /** The browser closed a live stream. Nobody is left to answer. */

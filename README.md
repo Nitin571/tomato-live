@@ -181,7 +181,7 @@ mvn verify
 
 In the 1 second test, 100 riders can carry only 200 orders at a time, so the rest had to wait for a free rider, some for about a minute.
 
-**Automated tests:** `mvn verify` runs 35 tests. Three check the architecture rules. The others use a real PostgreSQL or Redis or go over HTTP: many accepts at the same moment, late accepts, a rider who disappears, rider limits, repeated payments, surge, rate limiting, tracking and support. GitHub runs them on every push.
+**Automated tests:** `mvn verify` runs 37 tests. Three check the architecture rules. The others use a real PostgreSQL or Redis or go over HTTP: many accepts at the same moment, late accepts, a rider who disappears, rider limits, repeated payments, surge, rate limiting, tracking and support. GitHub runs them on every push.
 
 **Live site**, 26 and 27 December 2026: 27 checks over the public API passed, covering login, orders, payment, dispatch, the 30 second timeout, tracking and support. A small run of 20 orders with 10 riders was fully delivered. Gemini answered real questions in English and Hindi with the correct status, and refused to call an order delivered when it was not. The three bonus features were checked there too: one rider carried two orders, 10 waiting orders for 8 free places were noticed as busy, and the 21st login try within a minute got `429`. The 300-order load was **not** run there, because Vercel does not allow load tests without permission.
 
@@ -292,4 +292,5 @@ Problems found by testing AI-written code, and fixed:
 - **Offers froze on Vercel.** When no request was running, the 30 second timeout did not happen. Found by pausing the app the way Vercel does.
 - **One rider lookup used hundreds of Redis commands.** Now four, so it fits the free plan.
 - **A freshly started server once stopped answering** when many first requests arrived at the same moment. Its virtual threads were blocking each other, a known weakness of Java before 24. The first fix, normal threads, made offers about 9 times slower under load, so the server now runs on Java 25 instead, where this is solved. The freeze happened once and could not be repeated on purpose, so the diagnosis rests on what the stuck threads showed.
+- **Strange input was answered with `500`.** A zero byte in a text or a far too big payment amount reached the database, which refused it. Now it is a normal `400`.
 - **A race test could hide its own failure** because it checked inside a background thread. Rewritten.
