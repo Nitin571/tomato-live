@@ -191,16 +191,21 @@ In the 1 second test, 100 riders can carry only 200 orders at a time, so the res
 
 | Method and path | Who | What |
 |---|---|---|
+| `POST /api/auth/register`, `POST /api/auth/login` | everyone | Get a login token. All calls below need it, except the restaurant list, the payment webhook and the test hook |
+| `GET /api/restaurants` | everyone | Restaurants with their menus |
 | `POST /api/orders` | customer | Create. Needs an `Idempotency-Key` header |
-| `GET /api/orders` | anyone logged in | My latest 50 orders |
+| `GET /api/orders` | anyone logged in | My latest 50 orders. An admin sees everyone's |
 | `GET /api/orders/:id` | people on the order | One order |
-| `POST /api/orders/:id/status` | restaurant, rider, customer | Next step |
+| `POST /api/orders/:id/status` | restaurant, rider, customer, admin | Next step, or cancel |
 | `GET /api/orders/:id/track` | people on the order | Live events (SSE) |
 | `POST /api/riders/:id/location` | rider | Location ping |
-| `GET /api/riders/:id/offers` | rider | Open offers |
+| `GET /api/riders/:id` | rider, admin | Online or not, position, how many orders they carry and can carry |
+| `GET /api/riders/:id/offers` | rider, admin | Open offers |
 | `POST /api/riders/:id/offers/:offerId/accept` | rider | Accept |
+| `POST /api/riders/:id/offers/:offerId/reject` | rider | Decline, so the next rider is asked at once |
 | `POST /api/payments/webhook` | payment provider | Signed with `X-Signature: t=..,v1=..` |
-| `POST /api/support/ask` | customer | Tools: `get_order_status`, `get_delay_report`, `get_order_details` |
+| `POST /api/support/ask` | anyone logged in | Tools: `get_order_status`, `get_delay_report`, `get_order_details` |
+| `GET /api/ops/delays`, `GET /api/ops/surge` | admin | Late orders with the reason, and whether there are enough riders |
 | `POST /api/eval/actors` | test hook | Only with `EVAL_HOOKS_ENABLED=true` |
 
 The full list with request bodies is at `/docs`.
@@ -232,11 +237,13 @@ The Java code is in `src/main/java/com/tomato/live`:
 | `rider` | Rider locations, online and offline |
 | `tracking` | Live updates and arrival time |
 | `payment` | Signed payment messages |
+| `restaurant` | Restaurants and their menus |
 | `support` | Answers to customer questions |
 | `ops` | Late orders and their reasons |
 | `auth` | Login, roles, rate limits |
 | `serverless` | Keeps the app awake on Vercel while there is work |
 | `eval`, `demo` | Test users and demo restaurants |
+| `common`, `config` | Shared error format, distances, settings |
 
 Outside it: web pages in `src/main/resources/static`, database tables in `src/main/resources/db/migration`, tests in `src/test`, the load test in `simulator`.
 
